@@ -271,7 +271,7 @@ export const openApiDocument = {
           + 'An empty `status` / `mailboxId` value is the same as leaving it out (all).',
         parameters: [
           { name: 'status', in: 'query', schema: { type: 'string', enum: ['New', 'Processed', 'Ignored', 'Failed'] }, description: 'Omitted = every status' },
-          { name: 'mailboxId', in: 'query', schema: { type: 'integer', minimum: 1 }, description: 'One mailbox (ids from GET /apps/{appId}/mailboxes); omitted = all' },
+          { name: 'mailboxId', in: 'query', schema: { type: 'string', format: 'uuid' }, description: 'One mailbox (ids from GET /apps/{appId}/mailboxes); omitted = all' },
           { name: 'search', in: 'query', schema: { type: 'string', maxLength: 255 }, description: 'Case-insensitive "contains" match on subject and sender' },
           { $ref: '#/components/parameters/Page' },
           { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 10 } },
@@ -315,7 +315,7 @@ export const openApiDocument = {
         description: 'Use the `attachments[].url` values of GET /apps/{appId}/mailbox-emails/{emailId}; links expire (FILE_URL_TTL_SECONDS). '
           + 'A mailbox link only opens mailbox attachments; an invoice attachment link can\'t be used here (and vice versa). Supports HTTP Range.',
         parameters: [
-          { name: 'id', in: 'path', required: true, schema: { type: 'integer', minimum: 1 } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
           { name: 'expires', in: 'query', required: true, schema: { type: 'integer' }, description: 'Unix time (seconds)' },
           { name: 'sig', in: 'query', required: true, schema: { type: 'string' } },
           { name: 'download', in: 'query', schema: { type: 'string' }, description: 'Any value forces a download' },
@@ -486,7 +486,7 @@ export const openApiDocument = {
       },
     },
     '/mailboxes/{id}': {
-      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', minimum: 1 }, description: 'Mailbox id' }],
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' }, description: 'Mailbox id' }],
       put: {
         tags: ['Mailboxes'], summary: 'Replace a mailbox (edit form and Active toggle)',
         description: 'Full replace: send all four fields (the Active toggle sends the whole row; last write wins). '
@@ -501,7 +501,7 @@ export const openApiDocument = {
         description: 'Once the mailbox has received emails: 409 "This mailbox has received emails and can\'t be deleted. '
           + 'Set it to Inactive instead." (set `isActive` to false with PUT instead).',
         responses: {
-          200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'integer' } } } } }),
+          200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } } }),
           ...errors(400, 401, 403, 404, 409),
         },
       },
@@ -988,7 +988,7 @@ export const openApiDocument = {
         type: 'object',
         required: ['id', 'address', 'folder', 'moduleSlug', 'moduleName', 'isActive', 'lastPolledAt', 'lastError', 'createdAt', 'updatedAt'],
         properties: {
-          id: { type: 'integer' },
+          id: { type: 'string', format: 'uuid' },
           address: { type: 'string', format: 'email', example: 'invoices@cargill.com' },
           folder: { type: 'string', example: 'inbox' },
           moduleSlug: { type: 'string', example: 'gp-tool', description: 'Target application module' },
@@ -1022,8 +1022,8 @@ export const openApiDocument = {
         required: ['id', 'mailboxId', 'mailboxAddress', 'moduleSlug', 'moduleName', 'fromName', 'fromAddress', 'subject', 'receivedAt',
           'attachmentCount', 'status', 'statusNote', 'invoiceId'],
         properties: {
-          id: { type: 'integer' },
-          mailboxId: { type: 'integer' },
+          id: { type: 'string', format: 'uuid' },
+          mailboxId: { type: 'string', format: 'uuid' },
           mailboxAddress: { type: 'string', example: 'invoices@cargill.com' },
           moduleSlug: { type: 'string', example: 'gp-tool' },
           moduleName: { type: 'string', example: 'GP Tool' },
@@ -1034,13 +1034,13 @@ export const openApiDocument = {
           attachmentCount: { type: 'integer', description: 'PDFs saved from the email' },
           status: { type: 'string', enum: ['New', 'Processed', 'Ignored', 'Failed'] },
           statusNote: { ...nullableString, description: 'Why it failed, or the note given when it was ignored' },
-          invoiceId: { type: 'integer', nullable: true, description: 'Set when an invoice was created from the email' },
+          invoiceId: { type: 'string', format: 'uuid', nullable: true, description: 'Set when an invoice was created from the email' },
         },
       },
       MailboxAttachmentLink: {
         type: 'object', required: ['id', 'fileName', 'size', 'url'],
         properties: {
-          id: { type: 'integer' },
+          id: { type: 'string', format: 'uuid' },
           fileName: { type: 'string', example: 'INV-0001.pdf', description: 'Original name chosen by the sender' },
           size: { ...nullableString, example: '245 KB', description: 'Display size, same format as invoice attachments' },
           url: { type: 'string', description: 'Signed, short-lived URL: /api/files/mailbox-attachments/{id}?expires=&sig=' },
@@ -1072,7 +1072,7 @@ export const openApiDocument = {
       MailboxOption: {
         type: 'object', required: ['id', 'address', 'folder', 'moduleSlug', 'moduleName'],
         properties: {
-          id: { type: 'integer' },
+          id: { type: 'string', format: 'uuid' },
           address: { type: 'string', example: 'invoices@cargill.com' },
           folder: { type: 'string', example: 'inbox' },
           moduleSlug: { type: 'string', example: 'gp-tool' },

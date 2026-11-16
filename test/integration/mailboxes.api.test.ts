@@ -10,6 +10,7 @@ import type { AppModule } from '../../src/modules/common/apps/apps.models.js';
 import { createMailboxesRouter } from '../../src/modules/common/mailbox/mailboxes.controller.js';
 import type { MailboxListFilters, MailboxSettings, MailboxWrite } from '../../src/modules/common/mailbox/mailboxes.models.js';
 import { MailboxService } from '../../src/modules/common/mailbox/mailboxes.service.js';
+import { uid } from '../support/fakes.js';
 
 /**
  * /api/mailboxes and /api/app-modules through the real routers, admin guard and error handler,
@@ -19,7 +20,7 @@ import { MailboxService } from '../../src/modules/common/mailbox/mailboxes.servi
  * D-013 (no delete once emails were received).
  */
 interface FakeModule {
-  id: number;
+  id: string;
   slug: string;
   name: string;
   applicationCode: string;
@@ -35,13 +36,13 @@ const dbError = (code: string, message: string) => Object.assign(new Error(messa
 
 class InMemoryMailboxRepo {
   modules: FakeModule[] = [
-    { id: 1, slug: 'gp-tool', name: 'GP Tool', applicationCode: 'GP', active: true },
-    { id: 5, slug: 'sjo-invoice-processing', name: 'SJO Invoice Processing', applicationCode: 'sjo', active: true },
-    { id: 9, slug: 'old-app', name: 'Old App', applicationCode: 'GP', active: false },
+    { id: uid(1), slug: 'gp-tool', name: 'GP Tool', applicationCode: 'GP', active: true },
+    { id: uid(5), slug: 'sjo-invoice-processing', name: 'SJO Invoice Processing', applicationCode: 'sjo', active: true },
+    { id: uid(9), slug: 'old-app', name: 'Old App', applicationCode: 'GP', active: false },
   ];
-  rows = new Map<number, FakeMailboxRow>();
+  rows = new Map<string, FakeMailboxRow>();
   /** Mailbox ids that have rows in app.mailbox_emails. */
-  withEmails = new Set<number>();
+  withEmails = new Set<string>();
   writes: MailboxWrite[] = [];
   seq = 1;
 
@@ -51,7 +52,7 @@ class InMemoryMailboxRepo {
   resolveModule = async (slug: string): Promise<AppModule | null> => {
     const m = this.modules.find((x) => x.slug === slug && x.active);
     return m
-      ? { moduleId: m.id, slug: m.slug, name: m.name, invoicePrefix: 'X', applicationId: 1, applicationCode: m.applicationCode, appSchema: 'gpp' }
+      ? { moduleId: m.id, slug: m.slug, name: m.name, invoicePrefix: 'X', applicationId: uid(100), applicationCode: m.applicationCode, appSchema: 'gpp' }
       : null;
   };
 
@@ -59,14 +60,14 @@ class InMemoryMailboxRepo {
     const needle = f.search.toLowerCase();
     const all = [...this.rows.values()]
       .filter((r) => !needle || [r.address, r.folder, r.moduleName].some((v) => v.toLowerCase().includes(needle)))
-      .sort((a, b) => a.address.toLowerCase().localeCompare(b.address.toLowerCase()) || a.folder.toLowerCase().localeCompare(b.folder.toLowerCase()) || a.id - b.id);
+      .sort((a, b) => a.address.toLowerCase().localeCompare(b.address.toLowerCase()) || a.folder.toLowerCase().localeCompare(b.folder.toLowerCase()) || a.id.localeCompare(b.id));
     const totalPages = Math.max(1, Math.ceil(all.length / f.limit));
     const page = Math.min(Math.max(f.page, 1), totalPages);
     const rows = all.slice((page - 1) * f.limit, page * f.limit).map(this.toSettings);
     return { rows, totalItems: all.length, totalPages, page, limit: f.limit };
   };
 
-  getMailbox = async (id: number) => {
+  getMailbox = async (id: string) => {
     const row = this.rows.get(id);
     return row ? this.toSettings(row) : null;
   };
@@ -87,7 +88,7 @@ class InMemoryMailboxRepo {
     const now = new Date();
     const locationChanged = !!current && (current.address !== w.address || current.folder !== w.folder);
     const row: FakeMailboxRow = {
-      id: current?.id ?? this.seq++,
+      id: current?.id ?? uid(this.seq++),
       address: w.address,
       folder: w.folder,
       moduleId: module.id,
@@ -104,7 +105,7 @@ class InMemoryMailboxRepo {
     return this.toSettings(row);
   };
 
-  deleteMailbox = async (id: number) => {
+  deleteMailbox = async (id: string) => {
     if (!this.rows.has(id)) throw dbError('CA404', 'Mailbox not found.');
     if (this.withEmails.has(id)) throw dbError('CA409', "This mailbox has received emails and can't be deleted. Set it to Inactive instead.");
     this.rows.delete(id);
@@ -112,7 +113,7 @@ class InMemoryMailboxRepo {
   };
 
   /** What the poller would have written after a run. */
-  markPolled(id: number, error: string | null = null) {
+  markPolled(id: string, error: string | null = null) {
     const row = this.rows.get(id)!;
     Object.assign(row, { deltaLink: 'https://graph.microsoft.com/delta?token=abc', lastPolledAt: new Date('2026-11-01T10:00:00Z'), lastError: error });
   }
@@ -144,7 +145,7 @@ describe('/api/mailboxes and /api/app-modules', () => {
     app.use((req, _res, next) => {
       const role = req.header('x-test-role');
       if (!role) throw HttpError.unauthorized('Missing bearer token');
-      req.user = { id: 1, email: 'admin@cargill.com', name: 'Admin', role: role as 'Admin' | 'User', assignedApps: ['GP'] };
+      req.user = { id: uid(1000), email: 'admin@cargill.com', name: 'Admin', role: role as 'Admin' | 'User', assignedApps: ['GP'] };
       next();
     });
     app.use('/api/mailboxes', requireAdmin, (req, res, next) =>
@@ -171,7 +172,7 @@ describe('/api/mailboxes and /api/app-modules', () => {
   it('requires authentication and the Admin role for every operation', async () => {
     assert.equal((await call('GET', '/mailboxes', null)).status, 401);
     assert.equal((await call('GET', '/app-modules', null)).status, 401);
-    for (const [method, path] of [['GET', '/mailboxes'], ['POST', '/mailboxes'], ['PUT', '/mailboxes/1'], ['DELETE', '/mailboxes/1'], ['GET', '/app-modules']] as const) {
+    for (const [method, path] of [['GET', '/mailboxes'], ['POST', '/mailboxes'], ['PUT', `/mailboxes/${uid(1)}`], ['DELETE', `/mailboxes/${uid(1)}`], ['GET', '/app-modules']] as const) {
       const res = await call(method, path, 'User', method === 'GET' || method === 'DELETE' ? undefined : {});
       assert.equal(res.status, 403, `${method} ${path}`);
     }
@@ -255,6 +256,7 @@ describe('/api/mailboxes and /api/app-modules', () => {
 
   it('PUT is a full replace: every field required, unknown id -> 404, bad id -> 400', async () => {
     const { json } = await create({ address: 'ap@cargill.com', moduleSlug: 'gp-tool' });
+    assert.match(json.data.id, /^[0-9a-f-]{36}$/, 'ids are uuid strings (D-025)');
     const partial = await call('PUT', `/mailboxes/${json.data.id}`, 'Admin', { isActive: false });
     assert.equal(partial.status, 400);
     for (const field of ['address', 'folder', 'moduleSlug']) assert.ok(field in partial.json.details.fieldErrors, field);
@@ -262,10 +264,15 @@ describe('/api/mailboxes and /api/app-modules', () => {
     assert.ok('isActive' in noActive.json.details.fieldErrors);
 
     const full = { address: 'ap@cargill.com', folder: 'inbox', moduleSlug: 'gp-tool', isActive: false };
-    const missing = await call('PUT', '/mailboxes/999', 'Admin', full);
+    const missing = await call('PUT', `/mailboxes/${uid(999)}`, 'Admin', full);
     assert.equal(missing.status, 404);
     assert.equal(missing.json.message, 'Mailbox not found.');
     assert.equal((await call('PUT', '/mailboxes/abc', 'Admin', full)).status, 400);
+    const numeric = await call('PUT', '/mailboxes/123', 'Admin', full);
+    assert.equal(numeric.status, 400, 'a numeric id is no longer accepted (D-025)');
+    assert.ok('id' in numeric.json.details.fieldErrors);
+    assert.equal((await call('DELETE', '/mailboxes/123', 'Admin')).status, 400);
+    assert.equal(repo.writes.length, 1, 'only the create reached the DB');
 
     const toggled = await call('PUT', `/mailboxes/${json.data.id}`, 'Admin', full);
     assert.equal(toggled.status, 200, toggled.text);

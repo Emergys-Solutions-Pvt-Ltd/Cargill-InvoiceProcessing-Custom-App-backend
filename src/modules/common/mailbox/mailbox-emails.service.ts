@@ -42,14 +42,14 @@ export class MailboxEmailService {
   }
 
   /** 404 when the email doesn't exist or belongs to another application. */
-  async get(applicationCode: string, emailId: number): Promise<MailboxEmailDetailDto> {
+  async get(applicationCode: string, emailId: string): Promise<MailboxEmailDetailDto> {
     const email = await this.deps.repo.getEmail(applicationCode, emailId);
     if (!email) throw HttpError.notFound(EMAIL_NOT_FOUND);
     return toMailboxEmailDetailDto(email, await this.deps.repo.listAttachments(email.id));
   }
 
   /** Ignore (optional note) or move back to New; the DB raises CA400 / CA404 / CA409. */
-  async setStatus(applicationCode: string, emailId: number, write: MailboxEmailStatusWrite): Promise<MailboxEmailDetailDto> {
+  async setStatus(applicationCode: string, emailId: string, write: MailboxEmailStatusWrite): Promise<MailboxEmailDetailDto> {
     const email = await this.deps.repo.setEmailStatus(applicationCode, emailId, write);
     return toMailboxEmailDetailDto(email, await this.deps.repo.listAttachments(email.id));
   }
@@ -63,7 +63,7 @@ export class MailboxEmailService {
    * invoice attachments. Only a mailbox signature is accepted, never an invoice one (D-023).
    */
   async openSignedAttachment(
-    id: number,
+    id: string,
     expires: number,
     sig: string,
     range?: string,

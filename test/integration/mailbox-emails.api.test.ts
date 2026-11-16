@@ -18,6 +18,7 @@ import type {
 } from '../../src/modules/common/mailbox/mailbox-emails.models.js';
 import { MailboxEmailService } from '../../src/modules/common/mailbox/mailbox-emails.service.js';
 import type { MailboxAttachment } from '../../src/modules/common/mailbox/mailbox.models.js';
+import { uid } from '../support/fakes.js';
 
 /**
  * /api/apps/:appId/mailbox-emails and /api/apps/:appId/mailboxes (application Inbox, D-023) through the
@@ -28,25 +29,25 @@ import type { MailboxAttachment } from '../../src/modules/common/mailbox/mailbox
 const dbError = (code: string, message: string) => Object.assign(new Error(message), { code });
 
 const MODULES: Record<string, AppModule> = {
-  GP: { moduleId: 1, slug: 'GP', name: 'GP', invoicePrefix: 'GP', applicationId: 1, applicationCode: 'GP', appSchema: 'gpp' },
-  'gp-tool': { moduleId: 2, slug: 'gp-tool', name: 'GP Tool', invoicePrefix: 'GPT', applicationId: 1, applicationCode: 'GP', appSchema: 'gpp' },
-  sjo: { moduleId: 5, slug: 'sjo', name: 'SJO', invoicePrefix: 'SJO', applicationId: 2, applicationCode: 'sjo', appSchema: 'sjo' },
+  GP: { moduleId: uid(101), slug: 'GP', name: 'GP', invoicePrefix: 'GP', applicationId: uid(201), applicationCode: 'GP', appSchema: 'gpp' },
+  'gp-tool': { moduleId: uid(102), slug: 'gp-tool', name: 'GP Tool', invoicePrefix: 'GPT', applicationId: uid(201), applicationCode: 'GP', appSchema: 'gpp' },
+  sjo: { moduleId: uid(105), slug: 'sjo', name: 'SJO', invoicePrefix: 'SJO', applicationId: uid(202), applicationCode: 'sjo', appSchema: 'sjo' },
 };
 
 interface FakeEmail extends MailboxEmailDetail {
   applicationCode: string;
 }
 
-const email = (id: number, over: Partial<FakeEmail> = {}): FakeEmail => ({
-  id,
-  mailboxId: 1,
+const email = (n: number, over: Partial<FakeEmail> = {}): FakeEmail => ({
+  id: uid(n),
+  mailboxId: uid(1),
   mailboxAddress: 'gp-invoices@cargill.com',
   moduleSlug: 'gp-tool',
   moduleName: 'GP Tool',
   fromName: 'ACME Billing',
   fromAddress: 'billing@acme.com',
-  subject: `Invoice ${id}`,
-  receivedAt: new Date(`2026-11-0${id}T08:00:00Z`),
+  subject: `Invoice ${n}`,
+  receivedAt: new Date(`2026-11-0${n}T08:00:00Z`),
   attachmentCount: 0,
   status: 'New',
   statusNote: null,
@@ -61,15 +62,15 @@ const email = (id: number, over: Partial<FakeEmail> = {}): FakeEmail => ({
 });
 
 class InMemoryInboxRepo {
-  emails = new Map<number, FakeEmail>();
+  emails = new Map<string, FakeEmail>();
   attachments: MailboxAttachment[] = [];
   mailboxes: (MailboxOption & { applicationCode: string })[] = [
-    { id: 1, address: 'gp-invoices@cargill.com', folder: 'inbox', moduleSlug: 'gp-tool', moduleName: 'GP Tool', applicationCode: 'GP' },
-    { id: 2, address: 'freight@cargill.com', folder: 'inbox', moduleSlug: 'GP', moduleName: 'GP', applicationCode: 'GP' },
-    { id: 3, address: 'sjo@cargill.com', folder: 'inbox', moduleSlug: 'sjo', moduleName: 'SJO', applicationCode: 'sjo' },
+    { id: uid(1), address: 'gp-invoices@cargill.com', folder: 'inbox', moduleSlug: 'gp-tool', moduleName: 'GP Tool', applicationCode: 'GP' },
+    { id: uid(2), address: 'freight@cargill.com', folder: 'inbox', moduleSlug: 'GP', moduleName: 'GP', applicationCode: 'GP' },
+    { id: uid(3), address: 'sjo@cargill.com', folder: 'inbox', moduleSlug: 'sjo', moduleName: 'SJO', applicationCode: 'sjo' },
   ];
   listCalls: { applicationCode: string; filters: MailboxEmailListFilters }[] = [];
-  statusCalls: { applicationCode: string; emailId: number; write: MailboxEmailStatusWrite }[] = [];
+  statusCalls: { applicationCode: string; emailId: string; write: MailboxEmailStatusWrite }[] = [];
 
   private strip = ({ applicationCode: _a, ...rest }: FakeEmail): MailboxEmailDetail => ({ ...rest });
 
@@ -81,20 +82,20 @@ class InMemoryInboxRepo {
       .filter((e) => !f.status || e.status === f.status)
       .filter((e) => !f.mailboxId || e.mailboxId === f.mailboxId)
       .filter((e) => !needle || [e.subject, e.fromName ?? '', e.fromAddress ?? ''].some((v) => v.toLowerCase().includes(needle)))
-      .sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime() || b.id - a.id);
+      .sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime() || b.id.localeCompare(a.id));
     const totalPages = Math.max(1, Math.ceil(all.length / f.limit));
     const page = Math.min(Math.max(f.page, 1), totalPages);
     const rows = all.slice((page - 1) * f.limit, page * f.limit).map(this.strip);
     return { rows, totalItems: all.length, totalPages, page, limit: f.limit };
   };
 
-  getEmail = async (applicationCode: string, emailId: number) => {
+  getEmail = async (applicationCode: string, emailId: string) => {
     const e = this.emails.get(emailId);
     return e && e.applicationCode === applicationCode ? this.strip(e) : null;
   };
 
   /** Copies app.usp_mailbox_email_set_status. */
-  setEmailStatus = async (applicationCode: string, emailId: number, write: MailboxEmailStatusWrite) => {
+  setEmailStatus = async (applicationCode: string, emailId: string, write: MailboxEmailStatusWrite) => {
     this.statusCalls.push({ applicationCode, emailId, write });
     if (!['New', 'Ignored'].includes(write.status)) throw dbError('CA400', 'Status must be New or Ignored.');
     if ((write.note ?? '').length > 1000) throw dbError('CA400', 'Note must be at most 1000 characters.');
@@ -106,21 +107,21 @@ class InMemoryInboxRepo {
     return this.strip(e);
   };
 
-  listAttachments = async (emailId: number) => this.attachments.filter((a) => a.mailboxEmailId === emailId);
+  listAttachments = async (emailId: string) => this.attachments.filter((a) => a.mailboxEmailId === emailId);
 
-  getAttachment = async (id: number) => this.attachments.find((a) => a.id === id) ?? null;
+  getAttachment = async (id: string) => this.attachments.find((a) => a.id === id) ?? null;
 
   listMailboxesForApplication = async (applicationCode: string) =>
     this.mailboxes.filter((m) => m.applicationCode === applicationCode).map(({ applicationCode: _a, ...m }) => m);
 }
 
-const attachment = (id: number, mailboxEmailId: number, over: Partial<MailboxAttachment> = {}): MailboxAttachment => ({
-  id,
-  mailboxEmailId,
-  fileName: `INV-${id}.pdf`,
+const attachment = (n: number, e: number, over: Partial<MailboxAttachment> = {}): MailboxAttachment => ({
+  id: uid(n),
+  mailboxEmailId: uid(e),
+  fileName: `INV-${n}.pdf`,
   mimeType: 'application/pdf',
   sizeBytes: 250_880,
-  storagePath: `Inbox/2026/Nov/${mailboxEmailId}/uuid-${id}.pdf`,
+  storagePath: `Inbox/2026/Nov/${e}/uuid-${n}.pdf`,
   isInline: false,
   createdAt: new Date('2026-11-01T08:00:02Z'),
   storageProvider: 's3',
@@ -165,7 +166,7 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
       const role = req.header('x-test-role');
       if (!role) throw HttpError.unauthorized('Missing bearer token');
       const assignedApps = (req.header('x-test-apps') ?? '').split(',').filter(Boolean);
-      req.user = { id: 7, email: 'user@cargill.com', name: 'User', role: role as 'Admin' | 'User', assignedApps };
+      req.user = { id: uid(1007), email: 'user@cargill.com', name: 'User', role: role as 'Admin' | 'User', assignedApps };
       next();
     });
     // Stand-in for requireAppAccess (module lookup is a DB call); same access rule
@@ -189,11 +190,11 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
 
   beforeEach(() => {
     repo = new InMemoryInboxRepo();
-    repo.emails.set(1, email(1, { attachmentCount: 2, toAddresses: ' a@cargill.com, ,b@cargill.com ,', ccAddresses: 'c@cargill.com' }));
-    repo.emails.set(2, email(2, { mailboxId: 2, mailboxAddress: 'freight@cargill.com', moduleSlug: 'GP', moduleName: 'GP', subject: 'Freight bill', status: 'Ignored', statusNote: 'spam' }));
-    repo.emails.set(3, email(3, { status: 'Processed', invoiceId: 42 }));
-    repo.emails.set(4, email(4, { status: 'Failed', statusNote: 'INV.pdf is not a real PDF' }));
-    repo.emails.set(9, email(9, { applicationCode: 'sjo', mailboxId: 3, moduleSlug: 'sjo', moduleName: 'SJO', subject: 'SJO invoice' }));
+    repo.emails.set(uid(1), email(1, { attachmentCount: 2, toAddresses: ' a@cargill.com, ,b@cargill.com ,', ccAddresses: 'c@cargill.com' }));
+    repo.emails.set(uid(2), email(2, { mailboxId: uid(2), mailboxAddress: 'freight@cargill.com', moduleSlug: 'GP', moduleName: 'GP', subject: 'Freight bill', status: 'Ignored', statusNote: 'spam' }));
+    repo.emails.set(uid(3), email(3, { status: 'Processed', invoiceId: uid(42) }));
+    repo.emails.set(uid(4), email(4, { status: 'Failed', statusNote: 'INV.pdf is not a real PDF' }));
+    repo.emails.set(uid(9), email(9, { applicationCode: 'sjo', mailboxId: uid(3), moduleSlug: 'sjo', moduleName: 'SJO', subject: 'SJO invoice' }));
     repo.attachments = [attachment(11, 1), attachment(12, 1, { sizeBytes: 512 }), attachment(91, 9)];
   });
 
@@ -203,8 +204,8 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
     const sjoUser = { role: 'User', apps: 'sjo' };
     for (const [method, path, body] of [
       ['GET', '/GP/mailbox-emails', undefined],
-      ['GET', '/gp-tool/mailbox-emails/1', undefined],
-      ['PATCH', '/GP/mailbox-emails/1/status', { status: 'Ignored' }],
+      ['GET', `/gp-tool/mailbox-emails/${uid(1)}`, undefined],
+      ['PATCH', `/GP/mailbox-emails/${uid(1)}/status`, { status: 'Ignored' }],
       ['GET', '/GP/mailboxes', undefined],
     ] as const) {
       const res = await call(method, path, sjoUser, body);
@@ -222,7 +223,7 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
     assert.equal(res.json.limit, 10);
     assert.equal(res.json.page, 1);
     assert.equal(res.json.totalItems, 4, 'only GP emails, every status when status is omitted');
-    assert.deepEqual(res.json.data.map((e: { id: number }) => e.id), [4, 3, 2, 1]);
+    assert.deepEqual(res.json.data.map((e: { id: string }) => e.id), [uid(4), uid(3), uid(2), uid(1)]);
     const item = res.json.data[3];
     assert.deepEqual(Object.keys(item).sort(), LIST_KEYS);
     assert.equal(item.receivedAt, '2026-11-01T08:00:00.000Z');
@@ -232,10 +233,10 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
   });
 
   it('passes status, mailboxId, search, page and limit through; empty values mean "all"', async () => {
-    let res = await call('GET', '/GP/mailbox-emails?status=Ignored&mailboxId=2&search=%20freight%20&page=1&limit=5', gpUser);
+    let res = await call('GET', `/GP/mailbox-emails?status=Ignored&mailboxId=${uid(2)}&search=%20freight%20&page=1&limit=5`, gpUser);
     assert.equal(res.status, 200, res.text);
-    assert.deepEqual(repo.listCalls.at(-1), { applicationCode: 'GP', filters: { status: 'Ignored', mailboxId: 2, search: 'freight', page: 1, limit: 5 } });
-    assert.deepEqual(res.json.data.map((e: { id: number }) => e.id), [2]);
+    assert.deepEqual(repo.listCalls.at(-1), { applicationCode: 'GP', filters: { status: 'Ignored', mailboxId: uid(2), search: 'freight', page: 1, limit: 5 } });
+    assert.deepEqual(res.json.data.map((e: { id: string }) => e.id), [uid(2)]);
 
     res = await call('GET', '/GP/mailbox-emails?status=&mailboxId=', gpUser);
     assert.equal(res.status, 200, res.text);
@@ -251,6 +252,7 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
       ['page=0', 'page'],
       ['mailboxId=0', 'mailboxId'],
       ['mailboxId=abc', 'mailboxId'],
+      ['mailboxId=123', 'mailboxId'],
     ]) {
       const res = await call('GET', `/GP/mailbox-emails?${query}`, gpUser);
       assert.equal(res.status, 400, query);
@@ -261,7 +263,7 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
   });
 
   it('returns the detail: to / cc split, body, ISO dates, signed mailbox attachment links', async () => {
-    const res = await call('GET', '/GP/mailbox-emails/1', gpUser);
+    const res = await call('GET', `/GP/mailbox-emails/${uid(1)}`, gpUser);
     assert.equal(res.status, 200, res.text);
     const d = res.json;
     assert.deepEqual(Object.keys(d).sort(), DETAIL_KEYS);
@@ -271,47 +273,58 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
     assert.equal(d.createdAt, '2026-11-01T08:00:01.000Z');
     assert.equal(d.attachments.length, 2);
     assert.deepEqual(Object.keys(d.attachments[0]).sort(), ['fileName', 'id', 'size', 'url']);
-    assert.deepEqual({ ...d.attachments[1], url: undefined }, { id: 12, fileName: 'INV-12.pdf', size: '512 B', url: undefined });
+    assert.deepEqual({ ...d.attachments[1], url: undefined }, { id: uid(12), fileName: 'INV-12.pdf', size: '512 B', url: undefined });
     assert.equal(d.attachments[0].size, '245 KB');
-    assert.match(d.attachments[0].url, /^\/api\/files\/mailbox-attachments\/11\?expires=\d+&sig=[\w-]+$/);
+    assert.match(d.attachments[0].url, new RegExp(`^/api/files/mailbox-attachments/${uid(11)}\\?expires=\\d+&sig=[\\w-]+$`));
     assert.ok(!res.text.includes('Inbox/2026'), 'storage paths are never exposed');
     assert.ok(!res.text.includes('cargill-attachments'), 'buckets are never exposed');
   });
 
   it('detail: empty to / cc / body become [] / [] / ""', async () => {
-    repo.emails.set(5, email(5, { toAddresses: null, ccAddresses: '', bodyText: null }));
-    const res = await call('GET', '/GP/mailbox-emails/5', gpUser);
+    repo.emails.set(uid(5), email(5, { toAddresses: null, ccAddresses: '', bodyText: null }));
+    const res = await call('GET', `/GP/mailbox-emails/${uid(5)}`, gpUser);
     assert.equal(res.status, 200, res.text);
     assert.deepEqual([res.json.to, res.json.cc, res.json.body, res.json.attachments], [[], [], '', []]);
   });
 
   it('detail: 404 "Email not found." for an unknown email or one of another application; 400 for a bad id', async () => {
-    for (const path of ['/GP/mailbox-emails/999', '/GP/mailbox-emails/9']) {
+    for (const path of [`/GP/mailbox-emails/${uid(999)}`, `/GP/mailbox-emails/${uid(9)}`]) {
       const res = await call('GET', path, gpUser);
       assert.equal(res.status, 404, path);
       assert.equal(res.json.message, 'Email not found.');
     }
-    assert.equal((await call('GET', '/sjo/mailbox-emails/9', { role: 'User', apps: 'sjo' })).status, 200);
+    assert.equal((await call('GET', `/sjo/mailbox-emails/${uid(9)}`, { role: 'User', apps: 'sjo' })).status, 200);
     assert.equal((await call('GET', '/GP/mailbox-emails/abc', gpUser)).status, 400);
   });
 
+  it('a numeric (non-uuid) email id is rejected with 400 before the DB is called (D-025)', async () => {
+    const get = await call('GET', '/GP/mailbox-emails/123', gpUser);
+    assert.equal(get.status, 400);
+    assert.equal(get.json.message, 'Validation failed');
+    assert.ok(get.json.details.fieldErrors.emailId, get.text);
+    const patch = await call('PATCH', '/GP/mailbox-emails/123/status', gpUser, { status: 'Ignored' });
+    assert.equal(patch.status, 400);
+    assert.ok(patch.json.details.fieldErrors.emailId, patch.text);
+    assert.equal(repo.statusCalls.length, 0);
+  });
+
   it('PATCH status: ignore with a note, then move back to New', async () => {
-    let res = await call('PATCH', '/GP/mailbox-emails/1/status', gpUser, { status: 'Ignored', note: '  duplicate of #2  ' });
+    let res = await call('PATCH', `/GP/mailbox-emails/${uid(1)}/status`, gpUser, { status: 'Ignored', note: '  duplicate of #2  ' });
     assert.equal(res.status, 200, res.text);
     assert.equal(res.json.message, 'Email ignored');
     assert.deepEqual(Object.keys(res.json.data).sort(), DETAIL_KEYS);
     assert.equal(res.json.data.status, 'Ignored');
     assert.equal(res.json.data.statusNote, 'duplicate of #2');
     assert.equal(res.json.data.attachments.length, 2);
-    assert.deepEqual(repo.statusCalls.at(-1), { applicationCode: 'GP', emailId: 1, write: { status: 'Ignored', note: 'duplicate of #2' } });
+    assert.deepEqual(repo.statusCalls.at(-1), { applicationCode: 'GP', emailId: uid(1), write: { status: 'Ignored', note: 'duplicate of #2' } });
 
-    res = await call('PATCH', '/GP/mailbox-emails/1/status', gpUser, { status: 'New' });
+    res = await call('PATCH', `/GP/mailbox-emails/${uid(1)}/status`, gpUser, { status: 'New' });
     assert.equal(res.status, 200, res.text);
     assert.equal(res.json.message, 'Email moved back to New');
     assert.equal(res.json.data.status, 'New');
     assert.deepEqual(repo.statusCalls.at(-1)!.write, { status: 'New', note: null });
 
-    res = await call('PATCH', '/GP/mailbox-emails/4/status', gpUser, { status: 'Ignored', note: '' });
+    res = await call('PATCH', `/GP/mailbox-emails/${uid(4)}/status`, gpUser, { status: 'Ignored', note: '' });
     assert.equal(res.status, 200, 'a Failed email can be ignored');
     assert.deepEqual(repo.statusCalls.at(-1)!.write, { status: 'Ignored', note: null });
   });
@@ -324,7 +337,7 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
       [{ status: 'Ignored', note: 'x'.repeat(1001) }, 'note'],
       [{ status: 'Ignored', note: 5 }, 'note'],
     ] as const) {
-      const res = await call('PATCH', '/GP/mailbox-emails/1/status', gpUser, body);
+      const res = await call('PATCH', `/GP/mailbox-emails/${uid(1)}/status`, gpUser, body);
       assert.equal(res.status, 400, JSON.stringify(body));
       assert.ok(res.json.details.fieldErrors[field], res.text);
     }
@@ -333,25 +346,25 @@ describe('/api/apps/:appId/mailbox-emails and /mailboxes (Inbox)', () => {
 
   it('PATCH status: passes the DB 404 / 409 messages through', async () => {
     const cases: [string, unknown, number, string][] = [
-      ['/GP/mailbox-emails/999/status', { status: 'Ignored' }, 404, 'Email not found.'],
-      ['/GP/mailbox-emails/9/status', { status: 'Ignored' }, 404, 'Email not found.'],
-      ['/GP/mailbox-emails/3/status', { status: 'Ignored' }, 409, "This email is linked to an invoice and can't be changed."],
-      ['/GP/mailbox-emails/4/status', { status: 'New' }, 409, 'A failed email can only be ignored.'],
+      [`/GP/mailbox-emails/${uid(999)}/status`, { status: 'Ignored' }, 404, 'Email not found.'],
+      [`/GP/mailbox-emails/${uid(9)}/status`, { status: 'Ignored' }, 404, 'Email not found.'],
+      [`/GP/mailbox-emails/${uid(3)}/status`, { status: 'Ignored' }, 409, "This email is linked to an invoice and can't be changed."],
+      [`/GP/mailbox-emails/${uid(4)}/status`, { status: 'New' }, 409, 'A failed email can only be ignored.'],
     ];
     for (const [path, body, status, message] of cases) {
       const res = await call('PATCH', path, gpUser, body);
       assert.equal(res.status, status, path);
       assert.equal(res.json.message, message);
     }
-    assert.equal(repo.emails.get(9)!.status, 'New', 'another application\'s email is untouched');
+    assert.equal(repo.emails.get(uid(9))!.status, 'New', 'another application\'s email is untouched');
   });
 
   it('GET /mailboxes lists the application mailboxes as options', async () => {
     const res = await call('GET', '/gp-tool/mailboxes', gpUser);
     assert.equal(res.status, 200, res.text);
     assert.deepEqual(res.json, [
-      { id: 1, address: 'gp-invoices@cargill.com', folder: 'inbox', moduleSlug: 'gp-tool', moduleName: 'GP Tool' },
-      { id: 2, address: 'freight@cargill.com', folder: 'inbox', moduleSlug: 'GP', moduleName: 'GP' },
+      { id: uid(1), address: 'gp-invoices@cargill.com', folder: 'inbox', moduleSlug: 'gp-tool', moduleName: 'GP Tool' },
+      { id: uid(2), address: 'freight@cargill.com', folder: 'inbox', moduleSlug: 'GP', moduleName: 'GP' },
     ]);
   });
 });
@@ -378,8 +391,8 @@ describe('MailboxEmailService.openSignedAttachment (GET /api/files/mailbox-attac
 
   it('opens the stored file of a validly signed link, honouring a Range', async () => {
     const { service, opened } = setup();
-    const { expires, sig } = query(signedMailboxAttachmentUrl(11));
-    const { attachment: att, file } = await service.openSignedAttachment(11, expires, sig, 'bytes=0-4');
+    const { expires, sig } = query(signedMailboxAttachmentUrl(uid(11)));
+    const { attachment: att, file } = await service.openSignedAttachment(uid(11), expires, sig, 'bytes=0-4');
     assert.equal(att.fileName, 'INV-11.pdf');
     assert.equal(file.contentLength, 5);
     assert.equal(opened.length, 1);
@@ -391,19 +404,19 @@ describe('MailboxEmailService.openSignedAttachment (GET /api/files/mailbox-attac
 
   it('403 for an invoice link, a link of another id, an expired or tampered link; 404 for a missing row', async () => {
     const { service, opened } = setup();
-    const invoice = query(signedAttachmentUrl('gpp', 11));
-    const other = query(signedMailboxAttachmentUrl(12));
-    const valid = query(signedMailboxAttachmentUrl(11));
+    const invoice = query(signedAttachmentUrl('gpp', uid(11)));
+    const other = query(signedMailboxAttachmentUrl(uid(12)));
+    const valid = query(signedMailboxAttachmentUrl(uid(11)));
     for (const [expires, sig] of [
       [invoice.expires, invoice.sig],
       [other.expires, other.sig],
       [valid.expires, `${valid.sig.slice(0, -1)}${valid.sig.endsWith('A') ? 'B' : 'A'}`],
       [Math.floor(Date.now() / 1000) - 1, valid.sig],
     ] as const) {
-      await assert.rejects(service.openSignedAttachment(11, expires, sig), (err: HttpError) => err.status === 403);
+      await assert.rejects(service.openSignedAttachment(uid(11), expires, sig), (err: HttpError) => err.status === 403);
     }
-    const missing = query(signedMailboxAttachmentUrl(77));
-    await assert.rejects(service.openSignedAttachment(77, missing.expires, missing.sig), (err: HttpError) => err.status === 404 && err.message === 'Attachment not found');
+    const missing = query(signedMailboxAttachmentUrl(uid(77)));
+    await assert.rejects(service.openSignedAttachment(uid(77), missing.expires, missing.sig), (err: HttpError) => err.status === 404 && err.message === 'Attachment not found');
     assert.equal(opened.length, 0);
   });
 });

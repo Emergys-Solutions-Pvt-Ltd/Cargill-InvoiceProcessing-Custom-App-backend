@@ -6,8 +6,8 @@ import type { MailboxEmailStatus } from './mailbox.models.js';
  * shows, never the Graph ids.
  */
 export interface MailboxEmailListItem {
-  id: number;
-  mailboxId: number;
+  id: string;
+  mailboxId: string;
   mailboxAddress: string;
   moduleSlug: string;
   moduleName: string;
@@ -18,7 +18,7 @@ export interface MailboxEmailListItem {
   attachmentCount: number;
   status: MailboxEmailStatus;
   statusNote: string | null;
-  invoiceId: number | null;
+  invoiceId: string | null;
 }
 
 export interface MailboxEmailDetail extends MailboxEmailListItem {
@@ -35,7 +35,7 @@ export interface MailboxEmailListFilters {
   /** null = every status. */
   status: MailboxEmailStatus | null;
   /** null = every mailbox of the application. */
-  mailboxId: number | null;
+  mailboxId: string | null;
   search: string;
   page: number;
   limit: number;
@@ -51,7 +51,7 @@ export interface MailboxEmailStatusWrite {
 
 /** Mailbox filter of the Inbox page: mailboxes whose module belongs to the application. */
 export interface MailboxOption {
-  id: number;
+  id: string;
   address: string;
   folder: string;
   moduleSlug: string;

@@ -1165,8 +1165,8 @@
             "name": "mailboxId",
             "in": "query",
             "schema": {
-              "type": "integer",
-              "minimum": 1
+              "type": "string",
+              "format": "uuid"
             },
             "description": "One mailbox (ids from GET /apps/{appId}/mailboxes); omitted = all"
           },
@@ -1393,8 +1393,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer",
-              "minimum": 1
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
@@ -2465,8 +2465,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Mailbox id"
         }
@@ -2536,7 +2536,8 @@
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "integer"
+                          "type": "string",
+                          "format": "uuid"
                         }
                       }
                     }
@@ -3632,8 +3633,8 @@
         "in": "path",
         "required": true,
         "schema": {
-          "type": "integer",
-          "minimum": 1
+          "type": "string",
+          "format": "uuid"
         },
         "description": "Received email id"
       },
@@ -5991,7 +5992,8 @@
         ],
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "address": {
             "type": "string",
@@ -6115,10 +6117,12 @@
         ],
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "mailboxId": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "mailboxAddress": {
             "type": "string",
@@ -6169,7 +6173,8 @@
             "description": "Why it failed, or the note given when it was ignored"
           },
           "invoiceId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true,
             "description": "Set when an invoice was created from the email"
           }
@@ -6185,7 +6190,8 @@
         ],
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "fileName": {
             "type": "string",
@@ -6289,7 +6295,8 @@
         ],
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "address": {
             "type": "string",

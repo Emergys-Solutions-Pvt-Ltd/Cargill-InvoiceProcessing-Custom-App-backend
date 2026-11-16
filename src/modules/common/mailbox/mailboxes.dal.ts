@@ -5,10 +5,10 @@ import type { MailboxListFilters, MailboxSettings, MailboxWrite } from './mailbo
 
 // app.udt_mailbox_detail_result (+ paging columns for app.udt_mailbox_list_result)
 interface MailboxDetailResult {
-  id: number;
+  id: string;
   address: string;
   folder: string;
-  module_id: number;
+  module_id: string;
   module_slug: string;
   module_name: string;
   is_active: boolean;
@@ -42,7 +42,7 @@ export const listMailboxes = async (f: MailboxListFilters) => {
   return { rows: rows.map(toMailboxSettings), ...toPageMeta(rows[0], f.limit) };
 };
 
-export const getMailbox = async (id: number): Promise<MailboxSettings | null> => {
+export const getMailbox = async (id: string): Promise<MailboxSettings | null> => {
   const [row] = await callFunction<MailboxDetailResult>('usp_mailbox_get_by_id', { p_mailbox_id: id });
   return row ? toMailboxSettings(row) : null;
 };
@@ -64,5 +64,5 @@ export const saveMailbox = async (w: MailboxWrite): Promise<MailboxSettings> =>
   );
 
 /** Raises CA404 (unknown id) and CA409 when the mailbox has received emails (D-013). */
-export const deleteMailbox = async (id: number): Promise<number> =>
+export const deleteMailbox = async (id: string): Promise<number> =>
   (await callFunctionSingle<{ rows_affected: number }>('usp_mailbox_delete', { p_mailbox_id: id })).rows_affected;

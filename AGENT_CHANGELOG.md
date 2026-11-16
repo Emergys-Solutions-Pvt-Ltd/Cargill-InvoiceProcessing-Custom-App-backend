@@ -26,6 +26,55 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-11-16 — Mailbox registration and Inbox API: numeric ids → uuid strings (Feature: email-configuration + email-inbox)
+**Agent:** backend-agent · **Status:** Done (works against Supabase only after the DB uuid script for the mailbox / Inbox functions is deployed) · **Handoffs:** none (built against parent D-024, D-025; working mode D-022)
+
+### Context
+Ashish Shende's commit "GUID changes" (71d81b0) moved the rest of the backend to uuid ids; it was merged locally on top of
+our integer-id mailbox / Inbox work (0a54f10) in merge commit 4d9026f. During that merge the main session resolved 3 conflicts:
+- `src/core/utils/file-url.ts` — every attachment id (invoice AND mailbox) is now `string`.
+- `src/modules/common/attachments/files.controller.ts` — both signed file routes validate `:id` with `z.uuid()`.
+- `src/core/docs/openapi.ts` — the `EmailId` and `UserId` path parameters are uuid.
+After the merge the typecheck failed with 4 errors because our mailbox code still used numbers. This entry finishes the conversion.
+
+### What changed
+- `src/modules/common/mailbox/mailboxes.schemas.ts` — `idParam` = `z.object({ id: z.uuid() })` (was a positive int).
+- `src/modules/common/mailbox/mailboxes.models.ts` — `MailboxSettings.id`, `.moduleId`, `MailboxWrite.id` → `string` (`string | null` for create).
+- `src/modules/common/mailbox/mailboxes.dal.ts` — `MailboxDetailResult.id` / `module_id` → `string`; `getMailbox(id: string)`, `deleteMailbox(id: string)`.
+- `src/modules/common/mailbox/mailboxes.service.ts` — `update(id: string, …)`, `remove(id: string)`. (Controller / mapper unchanged: they pass the value through.)
+- `src/modules/common/mailbox/mailbox-emails.schemas.ts` — `emailIdParam` → `z.uuid()`; `mailboxId` query → `z.uuid().optional()`, still preprocessed so an empty value means "not filtered".
+- `src/modules/common/mailbox/mailbox-emails.models.ts` — `MailboxEmailListItem.id`, `.mailboxId` → `string`, `.invoiceId` → `string | null`; `MailboxEmailListFilters.mailboxId` → `string | null`; `MailboxOption.id` → `string`. `attachmentCount`, `page`, `limit` stay numbers.
+- `src/modules/common/mailbox/mailbox-emails.dal.ts` — `*Result` ids (`id`, `mailbox_id`, `invoice_id`, `mailbox_email_id`) → `string`; `getEmail` / `setEmailStatus` / `listAttachments` take `emailId: string`, `getAttachment` takes `attachmentId: string`. `attachment_count`, `size_bytes` stay numbers.
+- `src/modules/common/mailbox/mailbox-emails.service.ts` — `get` / `setStatus` / `openSignedAttachment` take string ids (fixes the files.controller / service / dal typecheck errors).
+- `src/modules/common/apps/app-modules.controller.ts`, `apps.dal.ts` — checked, no change needed: Ashish's `AppModule` already uses string ids and `GET /api/app-modules` returns only `{ slug, name, applicationCode }`.
+- `src/core/docs/openapi.ts` — `{ type: 'string', format: 'uuid' }` for: `mailboxId` query of `GET /apps/{appId}/mailbox-emails`, `id` path of `/files/mailbox-attachments/{id}` and `/mailboxes/{id}`, the `DELETE /mailboxes/{id}` response `data.id`, `Mailbox.id`, `MailboxEmailListItem.id` / `.mailboxId` / `.invoiceId` (nullable), `MailboxAttachmentLink.id`, `MailboxOption.id`.
+- `openapi.json` — regenerated with `npm run openapi:export` (also picks up the merge's `EmailId` uuid change).
+- `test/integration/mailboxes.api.test.ts`, `test/integration/mailbox-emails.api.test.ts`, `test/unit/file-url.test.ts` — fakes, requests and assertions use uuids (`uid(n)` from `test/support/fakes.ts`, Ashish's helper). New checks: a numeric path id (`/mailboxes/123`, `/mailbox-emails/123`, `.../123/status`) → 400 with `details.fieldErrors.id` / `.emailId` and no DB call; `mailboxId=123` → 400; created mailbox ids are uuid strings. One new test case (163 → 164).
+
+### Contract (unchanged except id types)
+Same routes, auth, messages, status codes and response shapes. In every response below the ids are now uuid strings:
+- `GET/POST /api/mailboxes`, `PUT/DELETE /api/mailboxes/:id` (`:id` uuid, else 400) — `Mailbox.id`; `DELETE` → `{ message, data: { id } }`.
+- `GET /api/apps/:appId/mailbox-emails?status=&mailboxId=<uuid>&search=&page=&limit=` — items `id`, `mailboxId`, `invoiceId` (uuid | null).
+- `GET /api/apps/:appId/mailbox-emails/:emailId`, `PATCH …/:emailId/status` (`:emailId` uuid, else 400) — detail ids + `attachments[].id`; `attachments[].url` = `/api/files/mailbox-attachments/<uuid>?expires=&sig=`.
+- `GET /api/apps/:appId/mailboxes` — `[{ id: uuid, address, folder, moduleSlug, moduleName }]`.
+- `GET /api/files/mailbox-attachments/:id` (`:id` uuid).
+
+### Why
+Parent D-024 (all entity ids become GUIDs after DAST / pen testing) and D-025 (convert this month's mailbox / Inbox code the same way).
+
+### Cross-repo impact
+- DB: the 15 mailbox / Inbox functions and types must take / return `uuid` (database-agent, same task, D-025). Until that is deployed on Supabase, these routes fail (DB type mismatch).
+- FE: must treat mailbox / email / attachment ids as strings (no `Number()` / `parseInt`), frontend-agent, same task (D-025). The contract is in `openapi.ts` / `openapi.json`.
+
+### New env vars / dependencies / commands for the user
+- None. Checks: `npm run typecheck` OK, `npx tsc --noEmit -p scripts` OK, `npm test` 164 / 164 passing.
+
+### Still to do / known issues
+- Not run against a database (D-019): column / parameter types were taken from D-025, not from the deployed functions.
+- Out of scope, noticed: `openapi.ts` still documents `parentId` of the master-data list / options queries as `integer` (Ashish's commit made master-data ids uuid).
+
+---
+
 ## 2026-11-12 — .gitignore: keep mailbox PDFs and Azurite files out of git (Feature: email-inbox)
 **Agent:** main session (user approved) · **Status:** Done · **Handoffs:** none
 

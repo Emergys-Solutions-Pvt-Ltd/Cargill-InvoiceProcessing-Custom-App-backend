@@ -53,7 +53,7 @@ Node >=20 (Docker uses 22). Raw `pg`, no ORM. zod validation. JWT auth. Swagger 
 Never enable `MAILBOX_POLLING_ENABLED` or `SYNC_WORKER_ENABLED`. Prefer `npm run mock:sap|mock:onbase|mock:s3`.
 
 ## Checks before "done"
-`npm run typecheck` · `npx tsc --noEmit -p scripts` · `npm test` (147 tests passing as of 2026-11-04; no network, no DB).
+`npm run typecheck` · `npx tsc --noEmit -p scripts` · `npm test` (164 tests passing as of 2026-11-16; no network, no DB).
 
 ## Known issues (don't "fix" without a task)
 README: error handler path wrong; says `app.usp_*` but functions span 5 schemas. (The attachment upload route

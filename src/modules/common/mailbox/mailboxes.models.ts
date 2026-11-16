@@ -4,11 +4,11 @@
  * part of these types (D-012).
  */
 export interface MailboxSettings {
-  id: number;
+  id: string;
   address: string;
   folder: string;
   /** Internal; not part of the API DTO. */
-  moduleId: number;
+  moduleId: string;
   moduleSlug: string;
   moduleName: string;
   isActive: boolean;
@@ -26,7 +26,7 @@ export interface MailboxListFilters {
 
 /** Input of app.usp_mailbox_save: id null = create, otherwise a full replace. */
 export interface MailboxWrite {
-  id: number | null;
+  id: string | null;
   address: string;
   folder: string;
   moduleSlug: string;

@@ -9,7 +9,7 @@ import { paginationQuery } from '../../../core/http/pagination.js';
 /** Graph well-known folder names ("inbox") and folder ids; paths such as "Inbox/Invoices" are rejected (D-018e). */
 export const FOLDER_PATTERN = /^[A-Za-z0-9=_+\-.]+$/;
 
-export const idParam = z.object({ id: z.coerce.number().int().positive() });
+export const idParam = z.object({ id: z.uuid() });
 
 export const listQuery = z.object({
   search: z.string().trim().max(255).default(''),

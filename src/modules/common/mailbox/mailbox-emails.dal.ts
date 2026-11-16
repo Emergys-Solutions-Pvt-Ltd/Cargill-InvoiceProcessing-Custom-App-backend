@@ -16,8 +16,8 @@ import type {
 
 // app.udt_mailbox_email_list_result (without the paging columns)
 interface MailboxEmailListResult {
-  id: number;
-  mailbox_id: number;
+  id: string;
+  mailbox_id: string;
   mailbox_address: string;
   module_slug: string;
   module_name: string;
@@ -28,7 +28,7 @@ interface MailboxEmailListResult {
   attachment_count: number | null;
   status: MailboxEmailStatus;
   status_note: string | null;
-  invoice_id: number | null;
+  invoice_id: string | null;
 }
 
 // app.udt_mailbox_email_detail_result
@@ -42,8 +42,8 @@ interface MailboxEmailDetailResult extends MailboxEmailListResult {
 
 // app.udt_mailbox_attachment_result
 interface MailboxAttachmentResult {
-  id: number;
-  mailbox_email_id: number;
+  id: string;
+  mailbox_email_id: string;
   file_name: string;
   mime_type: string;
   size_bytes: number;
@@ -58,7 +58,7 @@ interface MailboxAttachmentResult {
 
 // Row of app.usp_mailbox_list_for_application
 interface MailboxOptionResult {
-  id: number;
+  id: string;
   address: string;
   folder: string;
   module_slug: string;
@@ -128,7 +128,7 @@ export const listEmails = async (applicationCode: string, f: MailboxEmailListFil
 };
 
 /** null when the email doesn't exist or belongs to another application. */
-export const getEmail = async (applicationCode: string, emailId: number): Promise<MailboxEmailDetail | null> => {
+export const getEmail = async (applicationCode: string, emailId: string): Promise<MailboxEmailDetail | null> => {
   const [row] = await callFunction<MailboxEmailDetailResult>('usp_mailbox_email_get_by_id', {
     p_application_code: applicationCode,
     p_email_id: emailId,
@@ -140,7 +140,7 @@ export const getEmail = async (applicationCode: string, emailId: number): Promis
  * Ignore / move back to New. Raises CA400 (status not New / Ignored, note too long), CA404 'Email not found.',
  * CA409 (linked to an invoice / Processed; a Failed email can only be ignored).
  */
-export const setEmailStatus = async (applicationCode: string, emailId: number, w: MailboxEmailStatusWrite): Promise<MailboxEmailDetail> =>
+export const setEmailStatus = async (applicationCode: string, emailId: string, w: MailboxEmailStatusWrite): Promise<MailboxEmailDetail> =>
   toDetail(
     await callFunctionSingle<MailboxEmailDetailResult>('usp_mailbox_email_set_status', {
       p_application_code: applicationCode,
@@ -151,11 +151,11 @@ export const setEmailStatus = async (applicationCode: string, emailId: number, w
   );
 
 /** Files saved from one email. Not application-scoped: call it only for an email already loaded with getEmail. */
-export const listAttachments = async (emailId: number): Promise<MailboxAttachment[]> =>
+export const listAttachments = async (emailId: string): Promise<MailboxAttachment[]> =>
   (await callFunction<MailboxAttachmentResult>('usp_mailbox_attachment_list', { p_email_id: emailId })).map(toAttachment);
 
 /** One saved file (for the signed file route). */
-export const getAttachment = async (attachmentId: number): Promise<MailboxAttachment | null> => {
+export const getAttachment = async (attachmentId: string): Promise<MailboxAttachment | null> => {
   const [row] = await callFunction<MailboxAttachmentResult>('usp_mailbox_attachment_get_by_id', { p_attachment_id: attachmentId });
   return row ? toAttachment(row) : null;
 };

@@ -41,7 +41,7 @@ export class MailboxService {
    * Full replace. D-016: keeping the mailbox's current module is always allowed (even when that
    * module is now inactive), so the pre-check only runs when the slug changes; the DB decides the rest.
    */
-  async update(id: number, input: MailboxUpdate) {
+  async update(id: string, input: MailboxUpdate) {
     const current = await this.deps.repo.getMailbox(id);
     if (!current) throw HttpError.notFound('Mailbox not found.');
     if (input.moduleSlug !== current.moduleSlug) await this.checkModule(input.moduleSlug);
@@ -49,7 +49,7 @@ export class MailboxService {
   }
 
   /** The DB raises CA404 (unknown id) / CA409 (the mailbox has received emails: deactivate it instead). */
-  async remove(id: number) {
+  async remove(id: string) {
     await this.deps.repo.deleteMailbox(id);
   }
 

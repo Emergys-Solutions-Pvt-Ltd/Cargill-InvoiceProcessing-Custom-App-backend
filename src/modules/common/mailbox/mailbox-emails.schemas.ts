@@ -11,11 +11,11 @@ export const STATUS_NOTE_MAX = 1000;
 
 const emptyToUndefined = (v: unknown) => (v === '' ? undefined : v);
 
-export const emailIdParam = z.object({ emailId: z.coerce.number().int().positive() });
+export const emailIdParam = z.object({ emailId: z.uuid() });
 
 export const emailListQuery = z.object({
   status: z.preprocess(emptyToUndefined, z.enum(MAILBOX_EMAIL_STATUSES).optional()),
-  mailboxId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+  mailboxId: z.preprocess(emptyToUndefined, z.uuid().optional()),
   search: z.string().trim().max(255).default(''),
   ...paginationQuery,
   limit: z.coerce.number().int().min(1).max(100).default(10),
