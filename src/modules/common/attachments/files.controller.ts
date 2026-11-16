@@ -39,7 +39,7 @@ const sendFile = async (res: Response, meta: { fileName: string; mimeType: strin
  * (PDF viewers fetch large documents in parts).
  */
 router.get('/attachments/:app/:id', async (req, res) => {
-  const { app, id } = parse(z.object({ app: z.string().max(20), id: z.coerce.number().int().positive() }), req.params);
+  const { app, id } = parse(z.object({ app: z.string().max(20), id: z.uuid() }), req.params);
   const { expires, sig, download } = parse(signedQuery, req.query);
   const { attachment, file } = await openSignedAttachment(app, id, expires, sig, rangeOf(req));
   await sendFile(res, attachment, file, download);
@@ -51,7 +51,7 @@ router.get('/attachments/:app/:id', async (req, res) => {
  * invoice attachments; only a mailbox signature opens it (an invoice link can't, and vice versa).
  */
 router.get('/mailbox-attachments/:id', async (req, res) => {
-  const { id } = parse(z.object({ id: z.coerce.number().int().positive() }), req.params);
+  const { id } = parse(z.object({ id: z.uuid() }), req.params);
   const { expires, sig, download } = parse(signedQuery, req.query);
   const { attachment, file } = await mailboxEmailService.openSignedAttachment(id, expires, sig, rangeOf(req));
   await sendFile(res, attachment, file, download);

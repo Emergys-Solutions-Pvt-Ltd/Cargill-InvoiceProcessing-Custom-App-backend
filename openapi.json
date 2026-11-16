@@ -923,8 +923,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -1026,7 +1026,8 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "type": "integer"
+                        "type": "string",
+                        "format": "uuid"
                       },
                       "name": {
                         "type": "string"
@@ -1079,7 +1080,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer"
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
@@ -1892,7 +1894,8 @@
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "integer"
+                          "type": "string",
+                          "format": "uuid"
                         }
                       }
                     }
@@ -2254,8 +2257,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -2749,8 +2752,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         }
@@ -2892,8 +2895,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         }
@@ -2967,8 +2970,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         }
@@ -3027,8 +3030,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         }
@@ -3083,8 +3086,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         }
@@ -3136,8 +3139,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         }
@@ -3260,8 +3263,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         },
@@ -3270,8 +3273,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -3310,8 +3313,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         },
@@ -3320,8 +3323,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -3410,8 +3413,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         },
@@ -3420,8 +3423,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -3471,8 +3474,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         },
@@ -3481,8 +3484,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -3532,8 +3535,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           },
           "description": "Integration id"
         },
@@ -3542,8 +3545,8 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "integer",
-            "minimum": 1
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -3639,8 +3642,8 @@
         "in": "path",
         "required": true,
         "schema": {
-          "type": "integer",
-          "minimum": 1
+          "type": "string",
+          "format": "uuid"
         }
       },
       "Search": {
@@ -3828,7 +3831,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "username": {
             "type": "string"
@@ -3991,7 +3995,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "code": {
             "type": "string",
@@ -4051,7 +4056,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "fileName": {
             "type": "string"
@@ -4135,7 +4141,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "producto": {
             "type": "string"
@@ -4178,7 +4185,8 @@
         "description": "Condensed columns the CCPP tab list table renders. GET /apps/{appId}/invoices/{invoiceId}/ccpp (GPP).",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "name": {
             "type": "string",
@@ -4216,10 +4224,12 @@
         "description": "Full \"GP CCPP\" row (legacy Salesforce object, 55-field export - see gpp.invoice_ccpps). GET /apps/{appId}/invoices/{invoiceId}/ccpp/{ccppId} and the POST/PUT response. Link Invoice / Link Invoice CUIT / Linked Invoice Name are not included - the row is already scoped to its one invoice via the URL.",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "invoiceId": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "product": {
             "type": "string"
@@ -4722,7 +4732,8 @@
         "description": "Email the invoice PDF was received through",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "messageId": {
             "type": "string",
@@ -5264,7 +5275,8 @@
             "example": "2026-10-21 10:00 AM"
           },
           "assignedUserId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true,
             "description": "Assign To: active user with access to the app"
           },
@@ -5400,7 +5412,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "name": {
             "type": "string"
@@ -5482,7 +5495,8 @@
             "minItems": 1,
             "maxItems": 500,
             "items": {
-              "type": "integer"
+              "type": "string",
+              "format": "uuid"
             }
           }
         }
@@ -5491,7 +5505,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "username": {
             "type": "string"
@@ -5687,7 +5702,8 @@
         "nullable": true,
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "name": {
             "type": "string"
@@ -5698,16 +5714,19 @@
         "type": "object",
         "properties": {
           "processId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true,
             "description": "Active process (Configuration > Processes)"
           },
           "originCityId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "destinationCityId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "claimNumber": {
@@ -5721,7 +5740,8 @@
             "maxLength": 1000
           },
           "assignedUserId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "sjoFields": {
@@ -5735,13 +5755,16 @@
             ],
             "properties": {
               "countryId": {
-                "type": "integer"
+                "type": "string",
+                "format": "uuid"
               },
               "businessUnitId": {
-                "type": "integer"
+                "type": "string",
+                "format": "uuid"
               },
               "erpSystemId": {
-                "type": "integer"
+                "type": "string",
+                "format": "uuid"
               },
               "idFiscal": {
                 "type": "string",
@@ -5809,7 +5832,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "code": {
             "type": "string",
@@ -5823,7 +5847,8 @@
             "nullable": true
           },
           "parentId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "parentName": {
@@ -5852,7 +5877,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "code": {
             "type": "string",
@@ -5862,7 +5888,8 @@
             "type": "string"
           },
           "parentId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "color": {
@@ -5893,7 +5920,8 @@
             "maxLength": 500
           },
           "parentId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true,
             "description": "Required for states (country) and cities (state)"
           },
@@ -6290,7 +6318,8 @@
         ],
         "properties": {
           "id": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true,
             "description": "Existing profile id; omit for a new profile"
           },
@@ -6506,7 +6535,8 @@
             "nullable": true
           },
           "lastJobId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           }
         }
@@ -6515,7 +6545,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "providerType": {
             "type": "string"
@@ -6628,7 +6659,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "providerType": {
             "type": "string"
@@ -6655,7 +6687,8 @@
               "type": "object",
               "properties": {
                 "id": {
-                  "type": "integer"
+                  "type": "string",
+                  "format": "uuid"
                 },
                 "name": {
                   "type": "string"
@@ -6758,10 +6791,12 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "integrationId": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "trigger": {
             "type": "string",
@@ -6793,7 +6828,8 @@
             "type": "integer"
           },
           "retryOfJobId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "runAfter": {
@@ -6871,10 +6907,12 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "profileId": {
-            "type": "integer",
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "profileName": {
@@ -6914,7 +6952,8 @@
         "type": "object",
         "properties": {
           "integrationId": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           },
           "lastStatus": {
             "type": "string",

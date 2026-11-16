@@ -14,9 +14,9 @@ import { env } from '../config/env.js';
  */
 const hmac = (input: string) => crypto.createHmac('sha256', env.FILE_URL_SECRET).update(input).digest('base64url');
 
-const sign = (appSchema: string, attachmentId: number, expires: number) => hmac(`${appSchema}:${attachmentId}:${expires}`);
+const sign = (appSchema: string, attachmentId: string, expires: number) => hmac(`${appSchema}:${attachmentId}:${expires}`);
 
-const signMailbox = (attachmentId: number, expires: number) => hmac(`mailbox|${attachmentId}|${expires}`);
+const signMailbox = (attachmentId: string, expires: number) => hmac(`mailbox|${attachmentId}|${expires}`);
 
 const newExpiry = () => Math.floor(Date.now() / 1000) + env.FILE_URL_TTL_SECONDS;
 
@@ -27,19 +27,19 @@ const matches = (expected: string, expires: number, sig: string): boolean => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
-export const signedAttachmentUrl = (appSchema: string, attachmentId: number): string => {
+export const signedAttachmentUrl = (appSchema: string, attachmentId: string): string => {
   const expires = newExpiry();
   return `/api/files/attachments/${appSchema}/${attachmentId}?expires=${expires}&sig=${sign(appSchema, attachmentId, expires)}`;
 };
 
-export const verifyAttachmentSignature = (appSchema: string, attachmentId: number, expires: number, sig: string): boolean =>
+export const verifyAttachmentSignature = (appSchema: string, attachmentId: string, expires: number, sig: string): boolean =>
   Number.isFinite(expires) && matches(sign(appSchema, attachmentId, expires), expires, sig);
 
 /** Signed link to a PDF saved from a mailbox email (app.mailbox_attachments) - used by the Inbox detail. */
-export const signedMailboxAttachmentUrl = (attachmentId: number): string => {
+export const signedMailboxAttachmentUrl = (attachmentId: string): string => {
   const expires = newExpiry();
   return `/api/files/mailbox-attachments/${attachmentId}?expires=${expires}&sig=${signMailbox(attachmentId, expires)}`;
 };
 
-export const verifyMailboxAttachmentSignature = (attachmentId: number, expires: number, sig: string): boolean =>
+export const verifyMailboxAttachmentSignature = (attachmentId: string, expires: number, sig: string): boolean =>
   Number.isFinite(expires) && matches(signMailbox(attachmentId, expires), expires, sig);
