@@ -9,7 +9,7 @@ import { sjoInvoiceExtension } from './sjo/index.js';
  *   common/  apps, invoices, attachments (S3 / local), master data, lookups, integrations (SAP, OnBase)
  *   gpp/     General Payments: CCPP tab, legacy Salesforce "GP Invoice" fields
  *   sjo/     SJO Invoice Processing: SJO invoice fields
- *   rospbu/  ROSPBU Invoice Processing (common model for now)
+ *   rospbu/  ROSPBU Invoice Processing: ROSPBU invoice fields
  * Each module: *.controller.ts (REST) -> *.service.ts (business rules) -> *.dal.ts (app.usp_* calls),
  * *.models.ts (types), *.mapper.ts (API DTOs), *.schemas.ts (request validation).
  */
