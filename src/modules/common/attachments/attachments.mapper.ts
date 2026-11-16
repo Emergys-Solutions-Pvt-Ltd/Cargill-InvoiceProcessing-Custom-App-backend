@@ -4,7 +4,8 @@ import type { AttachmentRow } from './attachments.models.js';
 
 // ---- DTOs: attachment rows as the API returns them ----
 
-const formatSize = (bytes: number | null) => {
+/** Bytes -> "245 KB" (same display as invoice attachments; also used by the Inbox attachments). */
+export const formatSize = (bytes: number | null) => {
   if (bytes === null) return null;
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

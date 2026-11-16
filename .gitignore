@@ -144,3 +144,13 @@ vite.config.ts.timestamp-*
 
 # PDFs uploaded through the Invoice Details page (runtime data)
 storage/attachments/uploads/
+
+# PDFs downloaded from registered mailboxes by the mailbox poller (runtime data, real documents)
+storage/attachments/inbox/
+
+# Local Azure Storage emulator (Azurite) files
+AzuriteConfig
+__azurite_db_table__.json
+
+# Local feature write-ups (not part of the repo; see CLAUDE.md)
+Feature documents/

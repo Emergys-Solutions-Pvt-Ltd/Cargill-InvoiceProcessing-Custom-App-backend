@@ -53,6 +53,8 @@ export const openApiDocument = {
     { name: 'Users', description: 'Settings / User Access Management (admin only)' },
     { name: 'Lookups', description: 'Dropdown sources' },
     { name: 'Configuration', description: 'Settings > Configuration master data: countries, states, cities, BUs, teams, statuses, processes' },
+    { name: 'Mailboxes', description: 'Settings > Email Configuration > Email Registration: registered mailboxes the email poller reads (admin only)' },
+    { name: 'Inbox', description: 'Application Inbox: emails received by the mailboxes of the application (every user with access to the application)' },
     integrationTag,
   ],
   security: [{ bearerAuth: [] }],
@@ -92,6 +94,14 @@ export const openApiDocument = {
       get: {
         tags: ['Apps'], summary: 'Applications the caller may open (all for admins)',
         responses: { 200: json({ type: 'array', items: ref('Application') }), ...errors(401) },
+      },
+    },
+    '/app-modules': {
+      get: {
+        tags: ['Apps'], summary: 'Active app modules for "Target application" dropdowns (admin only)',
+        description: 'Admin only (Settings screens); other users get 403. Active modules of active applications, ordered by application, '
+          + 'then module name. Use `slug` as the `moduleSlug` of a mailbox.',
+        responses: { 200: json({ type: 'array', items: ref('AppModuleOption') }), ...errors(401, 403) },
       },
     },
     '/apps/{appId}/invoices': {
@@ -253,6 +263,70 @@ export const openApiDocument = {
         },
       },
     },
+    '/apps/{appId}/mailbox-emails': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Inbox'], summary: 'Received emails of the application (newest first)',
+        description: 'Emails of every mailbox whose module belongs to the application of `appId`. '
+          + 'An empty `status` / `mailboxId` value is the same as leaving it out (all).',
+        parameters: [
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['New', 'Processed', 'Ignored', 'Failed'] }, description: 'Omitted = every status' },
+          { name: 'mailboxId', in: 'query', schema: { type: 'integer', minimum: 1 }, description: 'One mailbox (ids from GET /apps/{appId}/mailboxes); omitted = all' },
+          { name: 'search', in: 'query', schema: { type: 'string', maxLength: 255 }, description: 'Case-insensitive "contains" match on subject and sender' },
+          { $ref: '#/components/parameters/Page' },
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 10 } },
+        ],
+        responses: { 200: json(paged('MailboxEmailListItem')), ...errors(400, 401, 403, 404) },
+      },
+    },
+    '/apps/{appId}/mailbox-emails/{emailId}': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/EmailId' }],
+      get: {
+        tags: ['Inbox'], summary: 'One received email: header, to / cc, plain-text body, PDF attachments with signed URLs',
+        description: '404 "Email not found." when the email doesn\'t exist or belongs to another application.',
+        responses: { 200: json(ref('MailboxEmailDetail')), ...errors(400, 401, 403, 404) },
+      },
+    },
+    '/apps/{appId}/mailbox-emails/{emailId}/status': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/EmailId' }],
+      patch: {
+        tags: ['Inbox'], summary: 'Ignore an email, or move it back to New',
+        description: 'Allowed: New → Ignored, Failed → Ignored, Ignored → New. Any user of the application may do this. '
+          + '404 "Email not found."; 409 "This email is linked to an invoice and can\'t be changed." (Processed or linked to an invoice) '
+          + 'or "A failed email can only be ignored.". The response `data` is the email as in GET /apps/{appId}/mailbox-emails/{emailId}.',
+        requestBody: body(ref('MailboxEmailStatusUpdate')),
+        responses: {
+          200: json({ type: 'object', properties: { message: { type: 'string', example: 'Email ignored' }, data: ref('MailboxEmailDetail') } }),
+          ...errors(400, 401, 403, 404, 409),
+        },
+      },
+    },
+    '/apps/{appId}/mailboxes': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Inbox'], summary: 'Mailboxes of the application (Inbox mailbox filter)',
+        description: 'Mailboxes whose module belongs to the application of `appId`. The admin-only registration list is GET /mailboxes.',
+        responses: { 200: json({ type: 'array', items: ref('MailboxOption') }), ...errors(401, 403, 404) },
+      },
+    },
+    '/files/mailbox-attachments/{id}': {
+      get: {
+        tags: ['Files'], summary: 'Preview / download a PDF received by email via a signed URL', security: [],
+        description: 'Use the `attachments[].url` values of GET /apps/{appId}/mailbox-emails/{emailId}; links expire (FILE_URL_TTL_SECONDS). '
+          + 'A mailbox link only opens mailbox attachments; an invoice attachment link can\'t be used here (and vice versa). Supports HTTP Range.',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer', minimum: 1 } },
+          { name: 'expires', in: 'query', required: true, schema: { type: 'integer' }, description: 'Unix time (seconds)' },
+          { name: 'sig', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'download', in: 'query', schema: { type: 'string' }, description: 'Any value forces a download' },
+        ],
+        responses: {
+          200: { description: 'The file', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
+          206: { description: 'Part of the file (Range request)', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
+          ...errors(400, 403, 404),
+        },
+      },
+    },
     '/apps/{appId}/config': {
       parameters: [{ $ref: '#/components/parameters/AppId' }],
       get: {
@@ -393,6 +467,45 @@ export const openApiDocument = {
         },
       },
     },
+    '/mailboxes': {
+      get: {
+        tags: ['Mailboxes'], summary: 'Registered mailboxes (ordered by address, then folder)',
+        parameters: [
+          { name: 'search', in: 'query', schema: { type: 'string', maxLength: 255 }, description: 'Case-insensitive "contains" match on address, folder or target module name' },
+          { $ref: '#/components/parameters/Page' },
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 10 } },
+        ],
+        responses: { 200: json(paged('Mailbox')), ...errors(400, 401, 403) },
+      },
+      post: {
+        tags: ['Mailboxes'], summary: 'Register a mailbox ("Add" on Email Registration)',
+        description: '`address` is lowercased. `moduleSlug` must be an active module (GET /app-modules); otherwise 400 with '
+          + '`details.fieldErrors.moduleSlug`. 409 when the address + folder is already registered (case-insensitive).',
+        requestBody: body(ref('MailboxInput')),
+        responses: { 201: json(ref('MailboxEnvelope'), 'Created'), ...errors(400, 401, 403, 409) },
+      },
+    },
+    '/mailboxes/{id}': {
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', minimum: 1 }, description: 'Mailbox id' }],
+      put: {
+        tags: ['Mailboxes'], summary: 'Replace a mailbox (edit form and Active toggle)',
+        description: 'Full replace: send all four fields (the Active toggle sends the whole row; last write wins). '
+          + 'Keeping the current `moduleSlug` is always allowed, even when that module is now inactive; any other unknown or inactive '
+          + 'module returns 400 with `details.fieldErrors.moduleSlug`. Changing `address` or `folder` restarts reading from the start: '
+          + '`lastPolledAt` and `lastError` become null. 409 on a duplicate address + folder.',
+        requestBody: body(ref('MailboxUpdate')),
+        responses: { 200: json(ref('MailboxEnvelope')), ...errors(400, 401, 403, 404, 409) },
+      },
+      delete: {
+        tags: ['Mailboxes'], summary: 'Delete a mailbox that never received an email',
+        description: 'Once the mailbox has received emails: 409 "This mailbox has received emails and can\'t be deleted. '
+          + 'Set it to Inactive instead." (set `isActive` to false with PUT instead).',
+        responses: {
+          200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'integer' } } } } }),
+          ...errors(400, 401, 403, 404, 409),
+        },
+      },
+    },
     ...integrationPaths,
   },
   components: {
@@ -405,6 +518,7 @@ export const openApiDocument = {
         schema: { type: 'string', example: 'GP', enum: ['GP', 'gpp', 'gp-tool', 'freight-processing', 'sjo', 'sjo-invoice-processing', 'sjo-index-processing', 'rospbu', 'rospbu-invoice-report'] },
       },
       InvoiceId: { name: 'invoiceId', in: 'path', required: true, schema: { type: 'string', example: 'INV-GP-1015' } },
+      EmailId: { name: 'emailId', in: 'path', required: true, schema: { type: 'integer', minimum: 1 }, description: 'Received email id' },
       UserId: { name: 'id', in: 'path', required: true, schema: { type: 'integer', minimum: 1 } },
       Search: { name: 'search', in: 'query', schema: { type: 'string' }, description: 'Case-insensitive "contains" match' },
       Page: { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 }, description: 'Clamped to the last page' },
@@ -862,6 +976,109 @@ export const openApiDocument = {
         },
       },
       MasterDataEnvelope: { type: 'object', properties: { message: { type: 'string' }, data: ref('MasterDataItem') } },
+      AppModuleOption: {
+        type: 'object', required: ['slug', 'name', 'applicationCode'],
+        properties: {
+          slug: { type: 'string', example: 'gp-tool', description: 'Module route slug; the value of a mailbox `moduleSlug`' },
+          name: { type: 'string', example: 'GP Tool' },
+          applicationCode: { type: 'string', example: 'GP' },
+        },
+      },
+      Mailbox: {
+        type: 'object',
+        required: ['id', 'address', 'folder', 'moduleSlug', 'moduleName', 'isActive', 'lastPolledAt', 'lastError', 'createdAt', 'updatedAt'],
+        properties: {
+          id: { type: 'integer' },
+          address: { type: 'string', format: 'email', example: 'invoices@cargill.com' },
+          folder: { type: 'string', example: 'inbox' },
+          moduleSlug: { type: 'string', example: 'gp-tool', description: 'Target application module' },
+          moduleName: { type: 'string', example: 'GP Tool' },
+          isActive: { type: 'boolean', description: 'Only active mailboxes are polled' },
+          lastPolledAt: { type: 'string', format: 'date-time', nullable: true, description: 'null = not polled yet (also after an address / folder change)' },
+          lastError: { ...nullableString, description: 'Error of the last poll; null after a successful poll' },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      MailboxInput: {
+        type: 'object', required: ['address', 'moduleSlug'],
+        properties: {
+          address: { type: 'string', format: 'email', maxLength: 255, description: 'Stored lowercased' },
+          folder: {
+            type: 'string', maxLength: 255, default: 'inbox', pattern: '^[A-Za-z0-9=_+\\-.]+$',
+            description: "A Graph well-known folder name (e.g. 'inbox') or a folder id; paths with '/' are rejected",
+          },
+          moduleSlug: { type: 'string', maxLength: 100, example: 'gp-tool', description: 'An active module from GET /app-modules' },
+          isActive: { type: 'boolean', default: true },
+        },
+      },
+      MailboxUpdate: {
+        description: 'Full replace: all four fields are required',
+        allOf: [ref('MailboxInput'), { type: 'object', required: ['address', 'folder', 'moduleSlug', 'isActive'] }],
+      },
+      MailboxEnvelope: { type: 'object', properties: { message: { type: 'string' }, data: ref('Mailbox') } },
+      MailboxEmailListItem: {
+        type: 'object',
+        required: ['id', 'mailboxId', 'mailboxAddress', 'moduleSlug', 'moduleName', 'fromName', 'fromAddress', 'subject', 'receivedAt',
+          'attachmentCount', 'status', 'statusNote', 'invoiceId'],
+        properties: {
+          id: { type: 'integer' },
+          mailboxId: { type: 'integer' },
+          mailboxAddress: { type: 'string', example: 'invoices@cargill.com' },
+          moduleSlug: { type: 'string', example: 'gp-tool' },
+          moduleName: { type: 'string', example: 'GP Tool' },
+          fromName: { ...nullableString, example: 'ACME Billing' },
+          fromAddress: { ...nullableString, example: 'billing@acme.com' },
+          subject: { type: 'string', description: 'May be empty' },
+          receivedAt: { type: 'string', format: 'date-time' },
+          attachmentCount: { type: 'integer', description: 'PDFs saved from the email' },
+          status: { type: 'string', enum: ['New', 'Processed', 'Ignored', 'Failed'] },
+          statusNote: { ...nullableString, description: 'Why it failed, or the note given when it was ignored' },
+          invoiceId: { type: 'integer', nullable: true, description: 'Set when an invoice was created from the email' },
+        },
+      },
+      MailboxAttachmentLink: {
+        type: 'object', required: ['id', 'fileName', 'size', 'url'],
+        properties: {
+          id: { type: 'integer' },
+          fileName: { type: 'string', example: 'INV-0001.pdf', description: 'Original name chosen by the sender' },
+          size: { ...nullableString, example: '245 KB', description: 'Display size, same format as invoice attachments' },
+          url: { type: 'string', description: 'Signed, short-lived URL: /api/files/mailbox-attachments/{id}?expires=&sig=' },
+        },
+      },
+      MailboxEmailDetail: {
+        allOf: [
+          ref('MailboxEmailListItem'),
+          {
+            type: 'object', required: ['to', 'cc', 'body', 'createdAt', 'updatedAt', 'attachments'],
+            properties: {
+              to: { type: 'array', items: { type: 'string' }, example: ['invoices@cargill.com'] },
+              cc: { type: 'array', items: { type: 'string' } },
+              body: { type: 'string', description: 'Plain text only; may be empty' },
+              createdAt: { type: 'string', format: 'date-time' },
+              updatedAt: { type: 'string', format: 'date-time' },
+              attachments: { type: 'array', items: ref('MailboxAttachmentLink') },
+            },
+          },
+        ],
+      },
+      MailboxEmailStatusUpdate: {
+        type: 'object', required: ['status'],
+        properties: {
+          status: { type: 'string', enum: ['New', 'Ignored'] },
+          note: { type: 'string', maxLength: 1000, nullable: true, description: 'Optional (e.g. why it was ignored); trimmed, empty = none' },
+        },
+      },
+      MailboxOption: {
+        type: 'object', required: ['id', 'address', 'folder', 'moduleSlug', 'moduleName'],
+        properties: {
+          id: { type: 'integer' },
+          address: { type: 'string', example: 'invoices@cargill.com' },
+          folder: { type: 'string', example: 'inbox' },
+          moduleSlug: { type: 'string', example: 'gp-tool' },
+          moduleName: { type: 'string', example: 'GP Tool' },
+        },
+      },
       ...integrationSchemas,
     },
   },

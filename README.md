@@ -163,6 +163,7 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | POST | `/auth/login` | Login | `{ username, password, isAD }` → user + `token`. Azure AD returns 501 (not configured yet) |
 | GET | `/auth/me` | – | Current user |
 | GET | `/apps` | Dashboard / menu | Apps the user may open |
+| GET | `/app-modules` | "Target application" dropdowns (admin) | Active modules of active applications: `[{ slug, name, applicationCode }]` |
 | GET | `/apps/:appId/invoices` | Invoices | `search`, `status` (`ALL`/Pending/…), `page`, `limit` |
 | POST | `/apps/:appId/invoices` | Create Invoice modal | Creates missing vendor (by CUIT) / station |
 | POST | `/apps/:appId/invoices/bulk` | Bulk Upload modal | `{ invoices: [...] }` (max 500, all or nothing) |
@@ -172,9 +173,14 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | PATCH | `/apps/:appId/invoices/:invoiceId/status` | – | `{ status }` |
 | PUT | `/apps/:appId/invoices/:invoiceId/details` | Invoice Details "Save" | `{ processId, originCityId, destinationCityId, claimNumber, additionalInfo, assignedUserId }`; null clears |
 | POST | `/apps/:appId/invoices/:invoiceId/send-to-previous-team` | Invoice Details | Moves the invoice to the previous team (queue) by Teams sort order; 409 at the first team |
-| POST | `/apps/:appId/invoices/:invoiceId/attachments?fileName=x.pdf` | PDF viewer upload icon | Raw PDF body (`Content-Type: application/pdf`, max 20 MB), stored in `STORAGE_DIR/uploads`; becomes the primary PDF |
+| POST | `/apps/:appId/invoices/:invoiceId/attachments?fileName=x.pdf` | PDF viewer upload icon | Raw PDF body (`Content-Type: application/pdf`, max 20 MB), stored by the attachment storage service (S3 or local) under `<App>/<YYYY>/<Mon>/<file name>`; becomes the primary PDF unless `primary=false` |
 | GET | `/apps/:appId/users` | Invoice Details "Assigned User" | Active users granted the app, plus admins |
 | GET | `/files/attachments/:app/:id?expires&sig` | PDF preview / download | Signed, short-lived URL (works in `<iframe>`); `&download=1` forces download |
+| GET | `/apps/:appId/mailbox-emails` | Inbox | Emails of the application's mailboxes, newest first: `status` (New/Processed/Ignored/Failed, omitted = all), `mailboxId`, `search` (subject, sender), `page`, `limit` (default 10, max 100) |
+| GET | `/apps/:appId/mailbox-emails/:emailId` | Inbox email detail | + `to[]`, `cc[]`, plain-text `body`, `attachments[{ id, fileName, size, url }]` (signed URLs); 404 for another application's email |
+| PATCH | `/apps/:appId/mailbox-emails/:emailId/status` | Inbox "Ignore" / "Move back to New" | `{ status: 'New' \| 'Ignored', note? }` (note ≤ 1000); 409 when linked to an invoice, or New on a Failed email |
+| GET | `/apps/:appId/mailboxes` | Inbox mailbox filter | `[{ id, address, folder, moduleSlug, moduleName }]` of the application |
+| GET | `/files/mailbox-attachments/:id?expires&sig` | Inbox PDF preview / download | Signed, short-lived URL for a PDF received by email; invoice links can't open it (and vice versa) |
 | GET | `/apps/:appId/config` | Admin Config (admin) | `team`, `search`, `page`, `limit` → settings, teams, members |
 | PUT | `/apps/:appId/config/settings` | Admin Config "Save Changes" | `{ enableNotifications, maxInvoicesLimit }` |
 | POST | `/apps/:appId/config/members` | Add Member | `{ name, email, alias?, team }` |
@@ -203,6 +209,10 @@ Invoice `status` values are the codes configured under Statuses.
 | GET | `/integrations/:id/summary`, `/jobs`, `/jobs/:jobId`, `/jobs/:jobId/errors` | Dashboard & History | KPIs, history filters, job details, paged errors |
 | POST | `/integrations/:id/jobs/:jobId/retry`, `/cancel` | Dashboard | Retry failed jobs / stop a running one |
 | POST | `/integrations/:id/profiles/:profileId/reset-cursor` | Extraction tab | Full re-sync of one profile |
+| GET | `/mailboxes` | Settings > Email Configuration > Email Registration (admin) | `search`, `page`, `limit` (default 10, max 100); ordered by address, folder |
+| POST | `/mailboxes` | Email Registration "Add" | `{ address, folder?, moduleSlug, isActive? }` (folder `inbox` by default); 409 on a duplicate address + folder |
+| PUT | `/mailboxes/:id` | Email Registration edit / Active toggle | Full replace `{ address, folder, moduleSlug, isActive }`; an address / folder change restarts reading from the start |
+| DELETE | `/mailboxes/:id` | Email Registration "Delete" | 409 once the mailbox has received emails (set it to Inactive instead) |
 
 `maxInvoicesLimit` is enforced as a per-module daily cap on manual invoice creation (Create / Bulk
 Upload); SAP synchronization is not limited by it.

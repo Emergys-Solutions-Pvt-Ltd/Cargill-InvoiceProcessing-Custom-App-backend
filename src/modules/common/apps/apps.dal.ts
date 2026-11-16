@@ -27,18 +27,23 @@ export const listApplications = async (codes?: string[]): Promise<Application[]>
   return rows.map((a) => ({ id: a.code, name: a.name, description: a.description }));
 };
 
+const toAppModule = (row: AppModuleResult): AppModule => ({
+  moduleId: row.module_id,
+  slug: row.slug,
+  name: row.name,
+  invoicePrefix: row.invoice_prefix,
+  applicationId: row.application_id,
+  applicationCode: row.application_code,
+  appSchema: row.db_schema,
+});
+
+/** Active module of an active application, or null (unknown or inactive slug). */
 export const findModuleBySlug = async (slug: string): Promise<AppModule | null> => {
   if (!slug) return null;
   const [row] = await callFunction<AppModuleResult>('usp_app_module_get_by_slug', { p_slug: slug });
-  return row
-    ? {
-        moduleId: row.module_id,
-        slug: row.slug,
-        name: row.name,
-        invoicePrefix: row.invoice_prefix,
-        applicationId: row.application_id,
-        applicationCode: row.application_code,
-        appSchema: row.db_schema,
-      }
-    : null;
+  return row ? toAppModule(row) : null;
 };
+
+/** Active modules of active applications, ordered by application, then module name. */
+export const listAppModules = async (): Promise<AppModule[]> =>
+  (await callFunction<AppModuleResult>('usp_app_module_list')).map(toAppModule);

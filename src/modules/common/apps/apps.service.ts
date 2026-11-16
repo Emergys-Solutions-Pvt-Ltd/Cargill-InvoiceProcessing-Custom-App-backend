@@ -1,6 +1,6 @@
 import type { AuthUser } from '../../auth/auth.models.js';
 import { listUserAccounts } from '../../auth/users/users.service.js';
-import { findModuleBySlug, listApplications } from './apps.dal.js';
+import { findModuleBySlug, listAppModules, listApplications } from './apps.dal.js';
 import type { AppModule } from './apps.models.js';
 
 // ---- Business rules of the application tiles and per-app user lists ----
@@ -26,3 +26,10 @@ export const listAssignableUsers = async (appModule: AppModule) => {
 
 /** The app module behind a route's :appId slug, or null. */
 export const findAppModule = (slug: string) => findModuleBySlug(slug);
+
+/**
+ * "Target application" dropdowns (Settings > Email Registration; admin only, D-015):
+ * active modules of active applications as { slug, name, applicationCode }.
+ */
+export const listAppModuleOptions = async () =>
+  (await listAppModules()).map((m) => ({ slug: m.slug, name: m.name, applicationCode: m.applicationCode }));

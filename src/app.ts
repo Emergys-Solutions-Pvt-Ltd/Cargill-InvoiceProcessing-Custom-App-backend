@@ -7,6 +7,7 @@ import { pool } from './core/db/pool.js';
 import { errorHandler, notFoundHandler } from './core/http/error-handler.js';
 import docsRoutes from './core/docs/docs.controller.js';
 import {
+  appModulesController,
   appsController,
   attachmentStorage,
   authController,
@@ -15,6 +16,7 @@ import {
   filesController,
   integrationsController,
   lookupsController,
+  mailboxesController,
   masterDataController,
   registerAppModules,
   requireAdmin,
@@ -75,6 +77,10 @@ export const createApp = () => {
   app.use('/api/master-data', authenticate, masterDataController);
   // Settings > SAP Configuration: viewing and changing integrations is admin only
   app.use('/api/integrations', authenticate, requireAdmin, integrationsController);
+  // Settings > Email Configuration > Email Registration: registered mailboxes (admin only, D-011)
+  app.use('/api/mailboxes', authenticate, requireAdmin, mailboxesController);
+  // "Target application" dropdowns of the admin Settings screens (D-015)
+  app.use('/api/app-modules', authenticate, requireAdmin, appModulesController);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -1,0 +1,164 @@
+# Agent changelog — Cargill-InvoiceProcessing-Custom-App-backend
+
+What each agent changed in this repo, and why. Newest entry on top. Never delete or rewrite old entries.
+Written for a future developer who has no context.
+
+## Entry format
+```markdown
+## YYYY-MM-DD — <short title> (Feature: <feature-name>)
+**Agent:** backend-agent · **Status:** Done | Partial | Blocked · **Handoffs:** H-xx-yy-nnn
+
+### What changed
+- `path/to/file` — what changed
+
+### Why
+<the reason / the request it answers>
+
+### Cross-repo impact
+- <repo>: <what they must know or do> (handoff ID)
+
+### New env vars / dependencies / commands for the user
+- None
+
+### Still to do / known issues
+- None
+```
+
+---
+
+## 2026-11-12 — .gitignore: keep mailbox PDFs and Azurite files out of git (Feature: email-inbox)
+**Agent:** main session (user approved) · **Status:** Done · **Handoffs:** none
+
+### What changed
+- `.gitignore`: added `storage/attachments/inbox/` (PDFs the mailbox poller downloads from real mailboxes),
+  `AzuriteConfig` and `__azurite_db_table__.json` (local Azure Storage emulator files), and `Feature documents/`
+  (local feature write-ups; CLAUDE.md says not to commit them). The existing
+  `storage/attachments/uploads/` rule and the 8 tracked sample PDFs under `storage/attachments/` are unchanged.
+
+### Why
+A pre-push check on 2026-11-12 found these items untracked but NOT ignored, so `git add -A` would have pushed 8 real
+email attachments and the local emulator files to GitHub. This repo's CLAUDE.md already says not to commit them.
+
+### Cross-repo impact
+- None.
+
+### New env vars / dependencies / commands for the user
+- None.
+
+### Still to do / known issues
+- None.
+
+---
+
+## 2026-11-05 — Application Inbox API and signed mailbox-attachment file route (Feature: email-inbox)
+**Agent:** backend-agent · **Status:** Done (routes return 500 until the DB functions are deployed) · **Handoffs:** none (built against parent D-023; D-020, D-021, D-022)
+
+### What changed
+- `src/modules/common/mailbox/mailbox-emails.models.ts` (new) — `MailboxEmailListItem`, `MailboxEmailDetail`, `MailboxEmailListFilters`, `MailboxEmailStatusWrite`, `MailboxOption`. Separate from the poller's `mailbox.models.ts` (only the `MailboxEmailStatus` / `MailboxAttachment` types are imported from it).
+- `src/modules/common/mailbox/mailbox-emails.schemas.ts` (new) — zod: `emailIdParam`, `emailListQuery` (status enum New|Processed|Ignored|Failed optional, mailboxId positive int optional, an empty value = omitted; search trim ≤ 255; limit default 10, max 100), `emailStatusBody` (`status` New|Ignored; `note` trimmed, ≤ 1000, empty → null).
+- `src/modules/common/mailbox/mailbox-emails.dal.ts` (new) — the only snake→camel place: `listEmails` (`usp_mailbox_email_list` + `toPageMeta`), `getEmail` (`usp_mailbox_email_get_by_id`), `setEmailStatus` (`usp_mailbox_email_set_status`), `listAttachments` (`usp_mailbox_attachment_list`), `getAttachment` (`usp_mailbox_attachment_get_by_id`), `listMailboxesForApplication` (`usp_mailbox_list_for_application`). Every email call passes `p_application_code` = `res.locals.appModule.applicationCode`.
+- `src/modules/common/mailbox/mailbox-emails.mapper.ts` (new) — DTOs: list item, detail (`to` / `cc` split on commas, trimmed, empties dropped; `body` '' when null; ISO dates), `MailboxAttachmentLink` `{ id, fileName, size, url }`, `MailboxOption`. No storage path, bucket or Graph id leaves the API.
+- `src/modules/common/mailbox/mailbox-emails.service.ts` (new) — `MailboxEmailService` (repo + `openFile` injected) and default `mailboxEmailService`; `get` → 404 'Email not found.'; `openSignedAttachment` → 403 'Link is invalid or has expired' / 404 'Attachment not found' / `attachmentStorage.open(row, range)`.
+- `src/modules/common/mailbox/mailbox-emails.controller.ts` (new) — `createMailboxEmailsRouter`, `createApplicationMailboxesRouter` (+ default instances `mailboxEmailsRoutes`, `applicationMailboxesRoutes`).
+- `src/modules/common/apps/apps.controller.ts` — mounts `/:appId/mailbox-emails` and `/:appId/mailboxes` with `requireAppAccess` (behind `authenticate` on `/api/apps`).
+- `src/modules/common/attachments/files.controller.ts` — new `GET /mailbox-attachments/:id`; the response-writing code of `/attachments/:app/:id` moved unchanged into a shared `sendFile` helper (same status / type / Accept-Ranges / Cache-Control / Content-Length / Content-Range / Content-Disposition / pipeline behaviour).
+- `src/core/utils/file-url.ts` — `signedMailboxAttachmentUrl(id)`, `verifyMailboxAttachmentSignature(id, expires, sig)`. HMAC input `mailbox|<id>|<expires>` (invoice input stays `<appSchema>:<id>:<expires>`, so existing links keep working). The two inputs can never be equal (no ':' in the mailbox one), so neither link opens the other kind of file. See D-BE-005.
+- `src/modules/common/attachments/attachments.mapper.ts` — `formatSize` exported (no behaviour change) for the Inbox attachment `size`.
+- `src/core/docs/openapi.ts` — tag `Inbox` (new, not under `Mailboxes`, which stays the admin registration tag); paths `/apps/{appId}/mailbox-emails`, `/apps/{appId}/mailbox-emails/{emailId}`, `/apps/{appId}/mailbox-emails/{emailId}/status`, `/apps/{appId}/mailboxes` (tag Inbox), `/files/mailbox-attachments/{id}` (tag Files); parameter `EmailId`; schemas `MailboxEmailListItem`, `MailboxEmailDetail`, `MailboxEmailStatusUpdate`, `MailboxOption`, `MailboxAttachmentLink`. `openapi.json` regenerated (`npm run openapi:export`).
+- `test/integration/mailbox-emails.api.test.ts` (new, 13 tests) — in-memory repo copying the DB rules; stand-in `requireAppAccess` using the real `hasAppAccess` (the real one looks the module up in the DB).
+- `test/unit/file-url.test.ts` (new, 3 tests) — mailbox signature valid / expired / tampered; invoice ↔ mailbox links never cross-verify.
+- `README.md` — API table rows for the five routes.
+- Unchanged on purpose: poller files, `mailboxes.*` files, `core/db/procedures.ts`, `auth.middleware.ts`.
+
+### Why
+Feature email-inbox: an Inbox page inside each application (D-020) with list, detail, Ignore / back to New (D-021), contract D-023, built in parallel with DB and FE (D-022).
+
+### Contract
+- `GET /api/apps/:appId/mailbox-emails?status=&mailboxId=&search=&page=1&limit=10` (authenticate + requireAppAccess) → 200 `{ data: MailboxEmailListItem[], totalItems, totalPages, page, limit }`; 400 (bad status, mailboxId, page, limit > 100); 401; 403; 404 unknown appId.
+  `MailboxEmailListItem` = `{ id, mailboxId, mailboxAddress, moduleSlug, moduleName, fromName, fromAddress, subject, receivedAt (ISO), attachmentCount, status, statusNote, invoiceId }`.
+- `GET /api/apps/:appId/mailbox-emails/:emailId` → 200 `MailboxEmailDetail` = list item + `{ to: string[], cc: string[], body: string, createdAt, updatedAt, attachments: [{ id, fileName, size ('245 KB'), url ('/api/files/mailbox-attachments/:id?expires=&sig=') }] }`; 404 'Email not found.' (unknown or another application); 400 bad id.
+- `PATCH /api/apps/:appId/mailbox-emails/:emailId/status` body `{ status: 'New'|'Ignored', note?: string ≤ 1000 }` → 200 `{ message: 'Email ignored' | 'Email moved back to New', data: MailboxEmailDetail }`; 400 (`fieldErrors.status|note`, or DB CA400); 404 'Email not found.'; 409 "This email is linked to an invoice and can't be changed." / 'A failed email can only be ignored.'
+- `GET /api/apps/:appId/mailboxes` → 200 `[{ id, address, folder, moduleSlug, moduleName }]`.
+- `GET /api/files/mailbox-attachments/:id?expires=&sig=[&download=1]` (no Bearer; signed link) → 200 / 206 file stream; 400 bad params; 403 invalid / expired / invoice link; 404 'Attachment not found'.
+
+### Cross-repo impact
+- DB: needs `app.usp_mailbox_email_list`, `usp_mailbox_email_get_by_id`, `usp_mailbox_email_set_status`, `usp_mailbox_attachment_list`, `usp_mailbox_attachment_get_by_id`, `usp_mailbox_list_for_application` and types `udt_mailbox_email_list_result` / `udt_mailbox_email_detail_result` exactly as in D-023 (database-agent, in parallel). The user deploys them on Supabase via the main session (D-019). Until then the routes return 500.
+- FE: uses these routes per `openapi.ts` (frontend-agent, in parallel).
+
+### New env vars / dependencies / commands for the user
+- None (uses existing `FILE_URL_SECRET`, `FILE_URL_TTL_SECONDS`, storage settings).
+
+### Still to do / known issues
+- Not run against a real DB: column names / types of the new DB functions are assumed from D-023 (`attachment_count` may arrive as bigint; mapped with `Number()`).
+- `CLAUDE.md` still says "147 tests passing"; now 163 (left for the main session / user to update).
+
+## 2026-11-04 — Mailbox registration API and app module list (Feature: email-configuration)
+**Agent:** backend-agent · **Status:** Done (routes return 500 until the DB is deployed) · **Handoffs:** H-FE-BE-001 (Done), H-FE-BE-002 (Rejected), H-BE-DB-001, H-BE-DB-002, H-DB-USR-002
+
+### What changed
+- `src/modules/common/mailbox/mailboxes.models.ts` (new) — `MailboxSettings`, `MailboxListFilters`, `MailboxWrite`. Separate from the poller's `mailbox.models.ts`; no `deltaLink` anywhere.
+- `src/modules/common/mailbox/mailboxes.dal.ts` (new) — `listMailboxes` (`usp_mailbox_list` + `toPageMeta`), `getMailbox` (`usp_mailbox_get_by_id`), `saveMailbox` (`usp_mailbox_save`), `deleteMailbox` (`usp_mailbox_delete`). `MailboxDetailResult` matches `app.udt_mailbox_detail_result` column for column (incl. `module_id`).
+- `src/modules/common/mailbox/mailboxes.mapper.ts` (new) — `toMailboxDto`: exactly `id, address, folder, moduleSlug, moduleName, isActive, lastPolledAt, lastError, createdAt, updatedAt` (ISO dates). `moduleId` stays internal.
+- `src/modules/common/mailbox/mailboxes.schemas.ts` (new) — zod: `idParam`, `listQuery` (limit default 10, max 100), `mailboxBody` (POST; folder default `inbox`, isActive default true), `mailboxUpdateBody` (PUT; all 4 required). Address trimmed + lowercased (D-018f); folder `^[A-Za-z0-9=_+\-.]+$` (D-018e).
+- `src/modules/common/mailbox/mailboxes.service.ts` (new) — `MailboxService` (repo + `resolveModule` injected) and the default `mailboxService`. `moduleSlug` pre-check → 400 `details.fieldErrors.moduleSlug` (D-018d); on update the pre-check is skipped when the slug equals the row's current slug (D-016), unknown id → 404.
+- `src/modules/common/mailbox/mailboxes.controller.ts` (new) — `createMailboxesRouter(service)` + default router.
+- `src/modules/common/apps/apps.dal.ts` — `listAppModules()` (`usp_app_module_list`, no args); shared `toAppModule` mapper (`findModuleBySlug` unchanged in behaviour).
+- `src/modules/common/apps/apps.service.ts` — `listAppModuleOptions()` → `[{ slug, name, applicationCode }]`.
+- `src/modules/common/apps/app-modules.controller.ts` (new) — `createAppModulesRouter()` + default router.
+- `src/modules/common/index.ts`, `src/app.ts` — mount `/api/mailboxes` and `/api/app-modules`, both `authenticate, requireAdmin`.
+- `src/core/docs/openapi.ts` — tag `Mailboxes`; paths `/app-modules`, `/mailboxes`, `/mailboxes/{id}`; schemas `AppModuleOption`, `Mailbox`, `MailboxInput`, `MailboxUpdate`, `MailboxEnvelope`. `openapi.json` regenerated with `npm run openapi:export` (D-018h).
+- `test/integration/mailboxes.api.test.ts` (new, 11 tests) — in-memory repo copying the DB rules (CA400/404/409, D-013, D-016, D-017).
+- `README.md` — API table rows for `/app-modules` and `/mailboxes`; upload row corrected ("stored in `STORAGE_DIR/uploads`" → attachment storage service, S3 or local, `<App>/<YYYY>/<Mon>/<file name>`) (D-018k).
+- `CLAUDE.md` — known issues: removed the wrong "upload route doesn't exist" claim and "Email inbox has no HTTP API yet"; test count 147; layout note for `mailboxes.*`.
+- Unchanged on purpose: poller files (`mailbox.dal.ts`, `mailbox.models.ts`, `mailbox-poller.ts`, `mailbox/index.ts`, `graph/*`), `core/db/procedures.ts`.
+
+### Why
+H-FE-BE-001: the Email Registration tab had no API. Decisions D-011 to D-018 (parent `DECISIONS.md`).
+H-FE-BE-002 rejected: the upload route exists (`invoices.controller.ts:82-91`, mounted via `apps.controller.ts:23`, documented in `openapi.ts`).
+
+### Contract
+- `GET /api/app-modules` (admin) → 200 `[{ slug, name, applicationCode }]`; 401/403.
+- `GET /api/mailboxes?search=&page=1&limit=10` (admin) → 200 `{ data: Mailbox[], totalItems, totalPages, page, limit }`; 400 (limit > 100, page < 1).
+- `POST /api/mailboxes` (admin) body `{ address, folder?='inbox', moduleSlug, isActive?=true }` → 201 `{ message, data: Mailbox }`; 400 (`fieldErrors.address|folder|moduleSlug`), 409 duplicate address + folder.
+- `PUT /api/mailboxes/:id` (admin) body `{ address, folder, moduleSlug, isActive }` (all required) → 200 `{ message, data: Mailbox }`; 400, 404 `Mailbox not found.`, 409. Address / folder change → `lastPolledAt`, `lastError` null (D-017).
+- `DELETE /api/mailboxes/:id` (admin) → 200 `{ message: 'Mailbox deleted', data: { id } }`; 404; 409 "This mailbox has received emails and can't be deleted. Set it to Inactive instead."
+- `Mailbox` = `{ id, address, folder, moduleSlug, moduleName, isActive, lastPolledAt, lastError, createdAt, updatedAt }`.
+
+### Cross-repo impact
+- database: needs `usp_mailbox_list/_get_by_id/_save/_delete`, `udt_mailbox_detail_result`, `udt_mailbox_list_result`, `usp_app_module_list` deployed. Until the user runs H-DB-USR-002 (and H-DB-USR-001), these routes return 500 (function does not exist).
+- frontend: contract in `openapi.ts` (H-FE-BE-001 Response). Rename `emailAddress` → `address`, `folderToRead` → `folder`; dropdown from `GET /api/app-modules`; keep the current slug selectable on edit (D-016).
+
+### New env vars / dependencies / commands for the user
+- None. Deploy the DB (H-DB-USR-002) before or together with this backend.
+
+### Still to do / known issues
+- Graph connection settings API (`EmailConnectionTab.jsx`) is parked (D-011: credentials storage undecided).
+- No `GET /api/mailboxes/:id` route (not in D-011); the service uses `usp_mailbox_get_by_id` internally only.
+- Not run against a real DB: `npm run test:db` / `test_mailboxes.sql` are the user's to run.
+
+---
+
+## 2026-11-04 — Baseline: state before agents (Feature: baseline)
+**Agent:** setup (from repo analysis) · **Status:** Done · **Handoffs:** H-FE-BE-001, H-FE-BE-002
+
+### What exists (9 commits on main)
+- Base: auth (JWT, bcrypt), users, apps, invoices, lookups, master data (`1265960`); invoice source email (`3baa4df`)
+- Integrations: SAP OData (`7f7c0cd`), OnBase (`614465b`), sync worker and jobs
+- Storage: S3 or local (`0085681`)
+- App features: GPP CCPP CRUD (`7ccb485`), SJO fields (`84652e9`, `68db5b6`)
+- Email inbox: Graph mailbox poller, scheduler, local/S3 storage, unit tests (`d626a7d`)
+- 15 test files, 136 tests passing.
+
+### Why
+Recorded as the starting point so later entries have context. Reasons per commit: needs confirmation from the user.
+
+### Cross-repo impact
+- frontend: endpoints documented in `src/core/docs/openapi.ts`.
+- database: depends on all `usp_*` functions in 5 schemas.
+
+### Still to do / known issues
+- Email inbox has no HTTP endpoints (H-FE-BE-001). Polling off by default; Graph `Mail.Read` revoked (gap G1).
+- README lists an attachment upload route that doesn't exist (H-FE-BE-002).
+- `docker-compose.yml` and `test:db` point to `../database/...` (folder is named differently).
+- Azure AD login returns 501. ROSPBU uses the common model. CCPP has no DELETE.
+- Untracked local files: `AzuriteConfig`, `__azurite_db_table__.json`, `storage/attachments/inbox/`, `Feature documents/`.
