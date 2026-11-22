@@ -13,4 +13,5 @@ docker-compose*.yml
 .git
 .vscode
 .vs
-storage/attachments/uploads
+# Invoice files are never baked into the image (mounted at run time)
+storage/attachments

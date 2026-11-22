@@ -67,6 +67,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  # Seeded from the image's storage/attachments on first start, then persists uploaded files
+  # Invoice files (local storage provider). The image ships no files: start empty, or bind-mount
+  # ./storage/attachments instead to reuse the files of the local dev server
   attachments:
   pgdata:

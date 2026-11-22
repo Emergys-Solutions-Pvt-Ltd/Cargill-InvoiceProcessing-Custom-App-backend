@@ -26,6 +26,32 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-11-23 — API image hardened against the container-scan findings (Feature: container-security)
+**Agent:** backend-agent · **Status:** Done in source; image not rebuilt / rescanned yet (Docker unavailable) · **Handoffs:** none
+
+### What changed
+- `Dockerfile` — all stages on `node:22.23.5-alpine3.24` (Node 22 LTS security release 2026-11-11, pinned by digest).
+  Runtime stage: `apk upgrade`; the build fails unless zlib >= 1.4-r0 (CVE-2026-4738) and, when present,
+  brotli-libs >= 1.2.1-r0 (CVE-2026-111497); curl / libcurl must not be installed (curl CVE-2026-86411 … -94265);
+  npm, npx, corepack and yarn removed from the runtime image. Still runs as `node`; health check unchanged (node fetch).
+- `Dockerfile` / `.dockerignore` — invoice files are no longer baked into the image (`COPY storage` removed,
+  `storage/attachments` excluded from the build context); the image has an empty writable `storage/attachments` mount point.
+- `docker-compose.yml` — comment: the `attachments` volume now starts empty (no seeding from the image).
+- `package-lock.json` — body-parser 2.3.0 -> 2.4.0 (GHSA-27r3-jxmh-p828, DoS via trailing bytes after a compressed body;
+  transitive via express 5.3.0). `npm audit --omit=dev`: 0 vulnerabilities.
+
+### Why
+Same Alpine findings as the frontend image scan (zlib, brotli-libs, curl/libcurl), plus real invoice PDFs from
+`storage/attachments` being copied into every image.
+
+### Checks
+`npm run typecheck`, `npx tsc --noEmit -p scripts`, `npm test` (164 passing).
+
+### Cross-repo impact
+- Workspace `../docker-compose.yml` already bind-mounts `./backend/storage/attachments` (no change needed).
+
+---
+
 ## 2026-11-16 — Mailbox registration and Inbox API: numeric ids → uuid strings (Feature: email-configuration + email-inbox)
 **Agent:** backend-agent · **Status:** Done (works against Supabase only after the DB uuid script for the mailbox / Inbox functions is deployed) · **Handoffs:** none (built against parent D-024, D-025; working mode D-022)
 
