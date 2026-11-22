@@ -26,6 +26,17 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-11-23 — Per-environment Dockerfiles (Feature: container-security)
+**Agent:** backend-agent · **Status:** Done in source; not built (Docker unavailable) · **Handoffs:** none
+
+### What changed
+- `Dockerfile.DEV`, `Dockerfile.STG` (new) — same hardened image as `Dockerfile` (Node 22.23.5 / Alpine 3.24 pinned, patched
+  zlib / brotli enforced, no curl, no npm / yarn at runtime, no invoice files, non-root), matching the frontend's
+  `Dockerfile` / `.DEV` / `.STG` layout. Environment settings stay runtime-only (`--env-file` / secrets). Keep the three in sync.
+- `.dockerignore` — `Dockerfile*` (all variants kept out of the build context).
+
+---
+
 ## 2026-11-23 — API image hardened against the container-scan findings (Feature: container-security)
 **Agent:** backend-agent · **Status:** Done in source; image not rebuilt / rescanned yet (Docker unavailable) · **Handoffs:** none
 

@@ -7,7 +7,7 @@ dist
 *.log
 coverage
 openapi.json
-Dockerfile
+Dockerfile*
 docker-compose*.yml
 .dockerignore
 .git
