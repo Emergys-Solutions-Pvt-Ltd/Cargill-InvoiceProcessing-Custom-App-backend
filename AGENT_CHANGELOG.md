@@ -26,6 +26,42 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-11-23 — Microsoft Entra ID sign-in, server-side sessions, 30-minute idle timeout (Feature: sso-entra-id)
+**Agent:** backend-agent · **Status:** Done (unit-tested; not tried against a real tenant) · **Handoffs:** none
+
+### What changed
+- `src/modules/auth/entra-token.ts` (new) — validates Entra ID tokens with `jose`: signature against the tenant JWKS
+  (cached), RS256 only, issuer (v2.0 / v1.0) of the configured tenant, audience, expiry, `tid`, `oid`, required `scp`.
+- `src/modules/auth/session-store.ts` (new) — in-memory sessions: sign-out revokes, idle > `SESSION_IDLE_TIMEOUT_MINUTES` expires.
+- `auth.service.ts` — `ssoLogin` (Entra token -> Active `AD` user by email -> app JWT), `logout`, `authOptions`;
+  app JWTs are HS256 with a `sid` claim; `isAD: true` on `/login` is now 400 (was 501); password login can be turned off.
+- `auth.middleware.ts` — HS256 only; the token's session must exist and is touched on every request (sliding idle timeout);
+  suspended users' sessions are revoked.
+- `auth.controller.ts` — `GET /api/auth/options`, `POST /api/auth/sso`, `POST /api/auth/logout`.
+- `core/config/env.ts`, `.env.example`, `Dockerfile` (+ `.DEV` / `.STG`, safe defaults: SSO off) — new settings below.
+- `core/docs/openapi.ts`, `README.md` — new routes, "Microsoft Entra ID sign-in (SSO) and sessions" setup section.
+- `test/unit/entra-sso.test.ts` (new, 19 tests) — 183 tests pass.
+
+### Why
+Request: Login with SSO (Azure Entra ID), backend token validation, 30-minute inactivity logout, tokens invalid after logout.
+
+### Cross-repo impact
+- frontend: MSAL sign-in calls `POST /auth/sso`; logout calls `POST /auth/logout`; idle timeout from the login response.
+- database: none (users matched by email through `app_auth.usp_user_get_for_login`; SSO users need authProvider `AD`).
+
+### New env vars / dependencies / commands for the user
+- `AZURE_AD_ENABLED`, `AZURE_AD_TENANT_ID`, `AZURE_AD_CLIENT_ID`, `AZURE_AD_AUDIENCE`, `AZURE_AD_REQUIRED_SCOPE`,
+  `SESSION_IDLE_TIMEOUT_MINUTES` (30), `AUTH_PASSWORD_LOGIN_ENABLED` (true).
+- Dependency `jose` 6.
+- Existing tokens (no `sid`) are rejected after deploy: everyone signs in again once.
+
+### Still to do / known issues
+- Sessions are in memory: a restart signs everyone out; more than one API replica needs sticky sessions or a shared
+  store (DB table / Redis) - handoff to database-agent if that is wanted.
+- Entra app registrations (API scope `access_as_user`, SPA redirect URIs) must be created by a tenant admin.
+
+---
+
 ## 2026-11-23 — Per-environment Dockerfiles (Feature: container-security)
 **Agent:** backend-agent · **Status:** Done in source; not built (Docker unavailable) · **Handoffs:** none
 

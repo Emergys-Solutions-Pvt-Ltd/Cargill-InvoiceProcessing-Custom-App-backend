@@ -4,13 +4,11 @@ import { env } from '../../core/config/env.js';
 import { HttpError } from '../../core/http/http-error.js';
 import { findActiveAuthUser } from './users/users.service.js';
 import { findAppModule } from '../common/apps/apps.service.js';
-
-interface TokenPayload {
-  sub: string;
-}
+import { sessions, type AppTokenClaims } from './auth.service.js';
 
 /**
- * Verifies the Bearer token and reloads the user so suspensions and
+ * Verifies the Bearer token (HS256 app JWT), checks its server-side session is still open (not signed out,
+ * not idle longer than SESSION_IDLE_TIMEOUT_MINUTES) and reloads the user so suspensions and
  * app re-assignments take effect immediately, not only at next login.
  */
 export const authenticate: RequestHandler = async (req, _res, next) => {
@@ -18,17 +16,26 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   const [scheme, token] = header.split(' ');
   if (scheme !== 'Bearer' || !token) throw HttpError.unauthorized('Missing bearer token');
 
-  let payload: TokenPayload;
+  let payload: AppTokenClaims;
   try {
-    payload = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
+    payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as AppTokenClaims;
   } catch {
     throw HttpError.unauthorized('Invalid or expired token');
   }
 
+  // Tokens without a session (issued before sessions existed) or of a signed-out / idle session are rejected
+  if (typeof payload.sid !== 'string' || !sessions.touch(payload.sid, String(payload.sub))) {
+    throw HttpError.unauthorized('Session expired or signed out');
+  }
+
   const user = await findActiveAuthUser(payload.sub);
-  if (!user) throw HttpError.unauthorized('User is no longer active');
+  if (!user) {
+    sessions.revoke(payload.sid);
+    throw HttpError.unauthorized('User is no longer active');
+  }
 
   req.user = user;
+  req.sessionId = payload.sid;
   next();
 };
 

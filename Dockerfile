@@ -10,6 +10,9 @@
 #   - npm, npx, corepack and yarn are removed from the runtime image (not needed to run dist/server.js).
 #   - No invoice files are baked into the image: mount storage/attachments at run time (compose files do).
 #   - Runs as the unprivileged "node" user.
+#
+# Microsoft Entra ID sign-in: the AZURE_AD_* defaults below keep it off. Set the real values at run time
+# (--env-file .env / compose env_file / pipeline variables); they are IDs, not secrets - no client secret is used.
 
 ARG NODE_IMAGE=node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 
@@ -43,7 +46,14 @@ RUN set -eux; \
 
 ENV NODE_ENV=production \
     PORT=4000 \
-    STORAGE_DIR=storage/attachments
+    STORAGE_DIR=storage/attachments \
+    SESSION_IDLE_TIMEOUT_MINUTES=30 \
+    AUTH_PASSWORD_LOGIN_ENABLED=true \
+    AZURE_AD_ENABLED=false \
+    AZURE_AD_TENANT_ID="" \
+    AZURE_AD_CLIENT_ID="" \
+    AZURE_AD_AUDIENCE="" \
+    AZURE_AD_REQUIRED_SCOPE=access_as_user
 WORKDIR /app
 
 COPY --from=deps  --chown=node:node /app/node_modules ./node_modules

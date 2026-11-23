@@ -20,7 +20,23 @@ const envSchema = z.object({
   DB_POOL_MAX: z.coerce.number().int().positive().default(5),
 
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
+  /** Absolute lifetime of an app token; the idle timeout below usually ends a session first. */
   JWT_EXPIRES_IN: z.string().default('8h'),
+  /** A session with no API activity for this long is signed out (server side of the UI's inactivity logout). */
+  SESSION_IDLE_TIMEOUT_MINUTES: z.coerce.number().int().min(1).max(1_440).default(30),
+  /** Email + password sign-in (LOCAL users, demo accounts). Turn off where only Microsoft sign-in is allowed. */
+  AUTH_PASSWORD_LOGIN_ENABLED: z.stringbool().default(true),
+
+  // ---- Microsoft Entra ID (Azure AD) single sign-on ----
+  AZURE_AD_ENABLED: z.stringbool().default(false),
+  /** Directory (tenant) ID - a GUID; "common" / "organizations" are not accepted (single-tenant app). */
+  AZURE_AD_TENANT_ID: z.string().trim().default(''),
+  /** Application (client) ID of the API app registration (the one exposing the API scope). */
+  AZURE_AD_CLIENT_ID: z.string().trim().default(''),
+  /** Accepted token audiences, comma separated; empty = "api://<AZURE_AD_CLIENT_ID>,<AZURE_AD_CLIENT_ID>". */
+  AZURE_AD_AUDIENCE: z.string().trim().default(''),
+  /** Delegated scope the access token must carry (scp claim), e.g. access_as_user; empty = not checked. */
+  AZURE_AD_REQUIRED_SCOPE: z.string().trim().default(''),
   FILE_URL_SECRET: z.string().min(16, 'FILE_URL_SECRET must be at least 16 characters'),
   FILE_URL_TTL_SECONDS: z.coerce.number().int().positive().default(900),
 
@@ -82,10 +98,16 @@ const envSchema = z.object({
   SYNC_HISTORY_RETENTION_DAYS: z.coerce.number().int().min(7).max(3_650).default(90),
 });
 
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const parsed = envSchema
   .refine((e) => e.DB_SSL !== 'verify-full' || !!e.DB_SSL_CA, {
     message: 'DB_SSL_CA is required when DB_SSL=verify-full',
     path: ['DB_SSL_CA'],
+  })
+  .refine((e) => !e.AZURE_AD_ENABLED || (GUID.test(e.AZURE_AD_TENANT_ID) && GUID.test(e.AZURE_AD_CLIENT_ID)), {
+    message: 'AZURE_AD_TENANT_ID and AZURE_AD_CLIENT_ID must be GUIDs when AZURE_AD_ENABLED=true',
+    path: ['AZURE_AD_TENANT_ID'],
   })
   .refine((e) => e.STORAGE_PROVIDER !== 's3' || /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(e.S3_BUCKET), {
     message: 'S3_BUCKET must be a valid bucket name (3-63 chars: lower-case letters, digits, dots, hyphens) when STORAGE_PROVIDER=s3',
@@ -122,6 +144,9 @@ export const env = {
   corsOrigins: parsed.data.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
   storageRoot: path.resolve(process.cwd(), parsed.data.STORAGE_DIR),
   isProduction: parsed.data.NODE_ENV === 'production',
+  azureAdAudiences: parsed.data.AZURE_AD_AUDIENCE
+    ? parsed.data.AZURE_AD_AUDIENCE.split(',').map((a) => a.trim()).filter(Boolean)
+    : [`api://${parsed.data.AZURE_AD_CLIENT_ID}`, parsed.data.AZURE_AD_CLIENT_ID],
   integrationAllowedHosts: parsed.data.INTEGRATION_ALLOWED_HOSTS.split(',').map((h) => h.trim()).filter(Boolean),
   integrationPreviousKeys: (parsed.data.INTEGRATION_SECRET_KEY_PREVIOUS ?? '').split(',').map((k) => k.trim()).filter(Boolean),
   /** "GP:GPP,sjo:SJO" -> { GP: 'GPP', sjo: 'SJO' } */

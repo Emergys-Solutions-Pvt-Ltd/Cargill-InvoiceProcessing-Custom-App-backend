@@ -42,7 +42,7 @@ Node >=20 (Docker uses 22). Raw `pg`, no ORM. zod validation. JWT auth. Swagger 
 ## Protected
 - Never read/edit: `.env`, `storage/attachments/` (real invoice PDFs), `AzuriteConfig`, `__azurite_db_table__.json`, `certs/`.
 - Propose explicitly before editing: `src/core/config/env.ts`, `src/core/db/procedures.ts` (whitelist),
-  `src/core/http/error-handler.ts`, `src/modules/auth/auth.middleware.ts`,
+  `src/core/http/error-handler.ts`, `src/modules/auth/auth.middleware.ts`, `src/modules/auth/entra-token.ts`,
   `.../integrations/engine/core/secrets/secret-store.ts`, `.../integrations/engine/core/url-policy.ts`.
 - New env variable → add the NAME to `.env.example` and the zod schema in `env.ts`; list it in the changelog.
 
@@ -53,12 +53,12 @@ Node >=20 (Docker uses 22). Raw `pg`, no ORM. zod validation. JWT auth. Swagger 
 Never enable `MAILBOX_POLLING_ENABLED` or `SYNC_WORKER_ENABLED`. Prefer `npm run mock:sap|mock:onbase|mock:s3`.
 
 ## Checks before "done"
-`npm run typecheck` · `npx tsc --noEmit -p scripts` · `npm test` (164 tests passing as of 2026-11-16; no network, no DB).
+`npm run typecheck` · `npx tsc --noEmit -p scripts` · `npm test` (183 tests passing as of 2026-11-23; no network, no DB).
 
 ## Known issues (don't "fix" without a task)
 README: error handler path wrong; says `app.usp_*` but functions span 5 schemas. (The attachment upload route
 `POST /api/apps/:appId/invoices/:invoiceId/attachments` does exist: `invoices.controller.ts`, mounted via `apps.controller.ts`
 - H-FE-BE-002 was rejected.) `docker-compose.yml` and `test:db` use `../database/...` but the folder is
 `../Cargill-InvoiceProcessing-Custom-App-database`. CCPP has no DELETE. `scripts/try-graph-token.ts` prints the full token.
-Mailbox registration API exists (`/api/mailboxes`, `mailbox/mailboxes.*.ts`); the Graph connection settings API is parked (D-011). Graph `Mail.Read` revoked (gap G1). Azure AD login returns 501.
+Mailbox registration API exists (`/api/mailboxes`, `mailbox/mailboxes.*.ts`); the Graph connection settings API is parked (D-011). Graph `Mail.Read` revoked (gap G1). Sessions (`auth/session-store.ts`) are in memory: one API replica only.
 Don't commit `storage/`, Azurite files or `Feature documents/`.

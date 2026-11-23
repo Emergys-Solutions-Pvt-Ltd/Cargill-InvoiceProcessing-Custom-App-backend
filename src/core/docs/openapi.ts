@@ -33,7 +33,8 @@ export const openApiDocument = {
     description: [
       'REST API for the Cargill payment-processing apps (GP, SJO, ROSPBU).',
       '',
-      '**Auth**: call `POST /auth/login`, then click **Authorize** and paste the returned `token`.',
+      '**Auth**: call `POST /auth/login` (or `POST /auth/sso` with a Microsoft Entra ID token), then click **Authorize** and paste the returned `token`.',
+      'Sessions end on `POST /auth/logout` or after SESSION_IDLE_TIMEOUT_MINUTES (default 30) without API calls.',
       'Demo users (password `password`): `admin@cargill.com` (Admin), `GP.user@cargill.com`, `sjo.user@cargill.com`, `rospbu.user@cargill.com`.',
       '',
       '**Errors** are `{ "message": "..." }`; validation errors also carry `details`.',
@@ -83,12 +84,43 @@ export const openApiDocument = {
           200: json(ref('LoginResponse')),
           ...errors(400, 401),
           403: { $ref: '#/components/responses/Error403' },
-          501: json(ref('Error'), 'Azure AD sign-in not configured (isAD = true)'),
         },
       },
     },
+    '/auth/options': {
+      get: {
+        tags: ['Auth'], summary: 'Sign-in methods shown on the login page and the inactivity timeout', security: [],
+        responses: { 200: json(ref('AuthOptions')) },
+      },
+    },
+    '/auth/sso': {
+      post: {
+        tags: ['Auth'], summary: 'Sign in with Microsoft Entra ID (Azure AD)', security: [],
+        description: 'Send the Entra ID access token MSAL acquired for this API (scope `api://<API client id>/access_as_user`). '
+          + 'The server checks signature (tenant JWKS), issuer, tenant, audience, expiry and scope, then maps the account by '
+          + 'email to an Active user with authProvider `AD`. Roles and app access come from Settings > Users. '
+          + 'Returns the same profile + app token as `/auth/login`.',
+        requestBody: body(ref('SsoRequest')),
+        responses: {
+          200: json(ref('LoginResponse')),
+          ...errors(400, 401),
+          403: json(ref('Error'), 'Account not registered as an AD user, or suspended'),
+          501: json(ref('Error'), 'Microsoft sign-in not configured (AZURE_AD_ENABLED=false)'),
+          503: json(ref('Error'), 'Entra ID signing keys could not be loaded'),
+        },
+      },
+    },
+    '/auth/logout': {
+      post: {
+        tags: ['Auth'], summary: 'Sign out: ends the server-side session, the token is rejected from now on',
+        responses: { 200: json({ type: 'object', properties: { message: { type: 'string' } } }), ...errors(401) },
+      },
+    },
     '/auth/me': {
-      get: { tags: ['Auth'], summary: 'Current user', responses: { 200: json(ref('CurrentUser')), ...errors(401) } },
+      get: {
+        tags: ['Auth'], summary: 'Current user (also counts as activity for the inactivity timeout)',
+        responses: { 200: json(ref('CurrentUser')), ...errors(401) },
+      },
     },
     '/apps': {
       get: {
@@ -510,7 +542,7 @@ export const openApiDocument = {
   },
   components: {
     securitySchemes: {
-      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Token from POST /auth/login' },
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Token from POST /auth/login or /auth/sso' },
     },
     parameters: {
       AppId: {
@@ -559,7 +591,18 @@ export const openApiDocument = {
         properties: {
           username: { type: 'string', example: 'admin@cargill.com' },
           password: { type: 'string', format: 'password', example: 'password' },
-          isAD: { type: 'boolean', default: false },
+          isAD: { type: 'boolean', default: false, description: 'true is rejected (400): Azure AD accounts use POST /auth/sso' },
+        },
+      },
+      SsoRequest: {
+        type: 'object', required: ['accessToken'],
+        properties: { accessToken: { type: 'string', description: 'Entra ID access token for this API (from MSAL)' } },
+      },
+      AuthOptions: {
+        type: 'object',
+        properties: {
+          passwordLoginEnabled: { type: 'boolean' }, ssoEnabled: { type: 'boolean' },
+          sessionIdleTimeoutMinutes: { type: 'integer', example: 30 },
         },
       },
       CurrentUser: {
@@ -568,9 +611,18 @@ export const openApiDocument = {
           id: { type: 'string', format: 'uuid' }, username: { type: 'string' }, name: { type: 'string' }, email: { type: 'string' },
           role: { type: 'string', enum: ['admin', 'user'] },
           assignedApps: { type: 'array', items: { type: 'string' }, example: ['GP', 'sjo'] },
+          sessionIdleTimeoutMinutes: { type: 'integer', example: 30, description: 'Signed out after this many minutes without activity' },
         },
       },
-      LoginResponse: { allOf: [ref('CurrentUser'), { type: 'object', properties: { token: { type: 'string' } } }] },
+      LoginResponse: {
+        allOf: [ref('CurrentUser'), {
+          type: 'object',
+          properties: {
+            token: { type: 'string', description: 'App token; valid until POST /auth/logout, the idle timeout or JWT_EXPIRES_IN' },
+            authProvider: { type: 'string', enum: ['LOCAL', 'AD'] },
+          },
+        }],
+      },
       Application: {
         type: 'object',
         properties: { id: { type: 'string', example: 'GP' }, name: { type: 'string' }, description: nullableString },

@@ -10,7 +10,7 @@ With the server running:
 
 | URL | What |
 |---|---|
-| `http://localhost:4000/api/docs` | Swagger UI. Log in with `POST /auth/login`, then click **Authorize** and paste the token |
+| `http://localhost:4000/api/docs` | Swagger UI. Log in with `POST /auth/login` (or `/auth/sso`), then click **Authorize** and paste the token |
 | `http://localhost:4000/api/docs/openapi.json` | OpenAPI 3 document (JSON) |
 | `http://localhost:4000/api/docs/openapi.json?download=1` | Same document, downloaded as `cargill-custom-apps-openapi.json` |
 
@@ -152,6 +152,28 @@ matching `*Result` interface in the repository and the OpenAPI schema.
 - `app_modules` maps every UI route slug (`/app/:appId`, e.g. `gp-tool`, `sjo-index-processing`) to its application.
 - Admins can access every app plus the Settings and Admin Config endpoints.
 
+## Microsoft Entra ID sign-in (SSO) and sessions
+
+1. **Entra ID app registrations** (one tenant):
+   - **API** - *Expose an API*: Application ID URI `api://<API client id>`, delegated scope `access_as_user`.
+     Manifest `requestedAccessTokenVersion: 2` is recommended (v1 tokens are accepted too).
+   - **SPA** (can be the same registration) - platform *Single-page application*, redirect URI `https://<host>/login`
+     (and `http://localhost:5173/login` for development); *API permissions*: the API's `access_as_user` (grant admin consent).
+2. **Backend `.env`**: `AZURE_AD_ENABLED=true`, `AZURE_AD_TENANT_ID`, `AZURE_AD_CLIENT_ID` (API), `AZURE_AD_REQUIRED_SCOPE=access_as_user`.
+   No client secret is needed: tokens are validated with the tenant's public signing keys
+   (`https://login.microsoftonline.com/<tenant>/discovery/v2.0/keys`, so the API needs outbound HTTPS to it).
+3. **Frontend build** (`VITE_MSAL_*`, see the frontend `.env.example`).
+4. **Users**: add each person in Settings > Users with authProvider **AD** and their Entra sign-in email. Unknown,
+   LOCAL or suspended accounts get 403. Roles and app access come from this application, not from Entra.
+
+Flow: MSAL signs in -> access token for the API -> `POST /auth/sso` validates it (signature, issuer, tenant,
+audience, expiry, `scp`) -> the API issues its own token (HS256, `sid` = server-side session).
+
+Sessions: every app token belongs to a server-side session. `POST /auth/logout` ends it (the token is rejected at once);
+a session without API calls for `SESSION_IDLE_TIMEOUT_MINUTES` (default 30) ends too, and `JWT_EXPIRES_IN` caps its lifetime.
+Sessions live in the API's memory: a restart signs everyone out, and with more than one API replica use sticky
+sessions or move the store to the database / Redis. `AUTH_PASSWORD_LOGIN_ENABLED=false` turns off password sign-in.
+
 ## Endpoints (all under `/api`)
 
 The full contract, with request and response schemas, is in Swagger at `/api/docs`. Summary:
@@ -160,8 +182,11 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 |---|---|---|---|
 | GET | `/health` | – | DB connectivity |
 | GET | `/docs`, `/docs/openapi.json` | – | Swagger UI / OpenAPI JSON (`?download=1`) |
-| POST | `/auth/login` | Login | `{ username, password, isAD }` → user + `token`. Azure AD returns 501 (not configured yet) |
-| GET | `/auth/me` | – | Current user |
+| GET | `/auth/options` | – (public) | `{ passwordLoginEnabled, ssoEnabled, sessionIdleTimeoutMinutes }` for the login page |
+| POST | `/auth/login` | Login | `{ username, password }` → user + `token` (LOCAL users; `isAD: true` → 400, use `/auth/sso`) |
+| POST | `/auth/sso` | Microsoft sign-in | `{ accessToken }` (Entra ID token from MSAL) → user + `token`; see "Microsoft Entra ID sign-in" |
+| POST | `/auth/logout` | Sign out | Ends the session: the token is rejected from now on |
+| GET | `/auth/me` | – | Current user (counts as activity for the idle timeout) |
 | GET | `/apps` | Dashboard / menu | Apps the user may open |
 | GET | `/app-modules` | "Target application" dropdowns (admin) | Active modules of active applications: `[{ slug, name, applicationCode }]` |
 | GET | `/apps/:appId/invoices` | Invoices | `search`, `status` (`ALL`/Pending/…), `page`, `limit` |

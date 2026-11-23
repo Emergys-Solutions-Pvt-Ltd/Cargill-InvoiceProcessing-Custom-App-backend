@@ -3,7 +3,7 @@
   "info": {
     "title": "Cargill Custom Apps API",
     "version": "1.0.0",
-    "description": "REST API for the Cargill payment-processing apps (GP, SJO, ROSPBU).\n\n**Auth**: call `POST /auth/login`, then click **Authorize** and paste the returned `token`.\nDemo users (password `password`): `admin@cargill.com` (Admin), `GP.user@cargill.com`, `sjo.user@cargill.com`, `rospbu.user@cargill.com`.\n\n**Errors** are `{ \"message\": \"...\" }`; validation errors also carry `details`.\nDatabase function errors map CA400 → 400, CA404 → 404, CA409 → 409.\n\n[Download this OpenAPI JSON](/api/docs/openapi.json?download=1)"
+    "description": "REST API for the Cargill payment-processing apps (GP, SJO, ROSPBU).\n\n**Auth**: call `POST /auth/login` (or `POST /auth/sso` with a Microsoft Entra ID token), then click **Authorize** and paste the returned `token`.\nSessions end on `POST /auth/logout` or after SESSION_IDLE_TIMEOUT_MINUTES (default 30) without API calls.\nDemo users (password `password`): `admin@cargill.com` (Admin), `GP.user@cargill.com`, `sjo.user@cargill.com`, `rospbu.user@cargill.com`.\n\n**Errors** are `{ \"message\": \"...\" }`; validation errors also carry `details`.\nDatabase function errors map CA400 → 400, CA404 → 404, CA409 → 409.\n\n[Download this OpenAPI JSON](/api/docs/openapi.json?download=1)"
   },
   "servers": [
     {
@@ -167,9 +167,88 @@
           },
           "403": {
             "$ref": "#/components/responses/Error403"
+          }
+        }
+      }
+    },
+    "/auth/options": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign-in methods shown on the login page and the inactivity timeout",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sso": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in with Microsoft Entra ID (Azure AD)",
+        "security": [],
+        "description": "Send the Entra ID access token MSAL acquired for this API (scope `api://<API client id>/access_as_user`). The server checks signature (tenant JWKS), issuer, tenant, audience, expiry and scope, then maps the account by email to an Active user with authProvider `AD`. Roles and app access come from Settings > Users. Returns the same profile + app token as `/auth/login`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "description": "Account not registered as an AD user, or suspended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "501": {
-            "description": "Azure AD sign-in not configured (isAD = true)",
+            "description": "Microsoft sign-in not configured (AZURE_AD_ENABLED=false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Entra ID signing keys could not be loaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -181,12 +260,40 @@
         }
       }
     },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign out: ends the server-side session, the token is rejected from now on",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          }
+        }
+      }
+    },
     "/auth/me": {
       "get": {
         "tags": [
           "Auth"
         ],
-        "summary": "Current user",
+        "summary": "Current user (also counts as activity for the inactivity timeout)",
         "responses": {
           "200": {
             "description": "OK",
@@ -3594,7 +3701,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Token from POST /auth/login"
+        "description": "Token from POST /auth/login or /auth/sso"
       }
     },
     "parameters": {
@@ -3824,7 +3931,35 @@
           },
           "isAD": {
             "type": "boolean",
-            "default": false
+            "default": false,
+            "description": "true is rejected (400): Azure AD accounts use POST /auth/sso"
+          }
+        }
+      },
+      "SsoRequest": {
+        "type": "object",
+        "required": [
+          "accessToken"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "Entra ID access token for this API (from MSAL)"
+          }
+        }
+      },
+      "AuthOptions": {
+        "type": "object",
+        "properties": {
+          "passwordLoginEnabled": {
+            "type": "boolean"
+          },
+          "ssoEnabled": {
+            "type": "boolean"
+          },
+          "sessionIdleTimeoutMinutes": {
+            "type": "integer",
+            "example": 30
           }
         }
       },
@@ -3860,6 +3995,11 @@
               "GP",
               "sjo"
             ]
+          },
+          "sessionIdleTimeoutMinutes": {
+            "type": "integer",
+            "example": 30,
+            "description": "Signed out after this many minutes without activity"
           }
         }
       },
@@ -3872,7 +4012,15 @@
             "type": "object",
             "properties": {
               "token": {
-                "type": "string"
+                "type": "string",
+                "description": "App token; valid until POST /auth/logout, the idle timeout or JWT_EXPIRES_IN"
+              },
+              "authProvider": {
+                "type": "string",
+                "enum": [
+                  "LOCAL",
+                  "AD"
+                ]
               }
             }
           }
