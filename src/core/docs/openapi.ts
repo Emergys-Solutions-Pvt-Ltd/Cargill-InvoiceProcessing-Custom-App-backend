@@ -200,6 +200,16 @@ export const openApiDocument = {
         responses: { 200: json(ref('PdfAttachmentInfo')), ...errors(401, 403, 404) },
       },
     },
+    '/apps/{appId}/invoices/{invoiceId}/audit-history': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
+      get: {
+        tags: ['Invoices'], summary: 'Invoice Details "Audit History" tab - created / updated / deleted events, newest first',
+        description: 'Recorded by a database trigger for every change of the invoice row, by the API (user = the signed-in user) '
+          + 'or by background jobs (user = null: SAP / OnBase sync, mailbox). Updates list the changed fields; reference fields '
+          + '(process, team, assigned user, cities ...) hold the names at the time of the change.',
+        responses: { 200: json({ type: 'object', properties: { data: { type: 'array', items: ref('InvoiceAuditEvent') } } }), ...errors(401, 403, 404) },
+      },
+    },
     '/apps/{appId}/invoices/{invoiceId}/status': {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
       patch: {
@@ -637,7 +647,7 @@ export const openApiDocument = {
           id: { type: 'string', example: 'INV-GP-1015' },
           appId: { type: 'string', example: 'GP' },
           receptionDate: { type: 'string', format: 'date' },
-          emailReceptionDate: { ...nullableString, example: '2026-07-09 09:30 AM' },
+          emailReceptionDate: { type: 'string', format: 'date-time', nullable: true, description: 'UTC (ISO 8601); shown in the user\'s time zone', example: '2026-07-09T12:30:00.000Z' },
           invoice1a: nullableString, invoice2a: nullableString,
           countryStation: { ...nullableString, example: 'ARG - Rosario Port' },
           vendorName: { ...nullableString, description: 'NULL for SJO invoices' }, cuit: { ...nullableString, example: '30-50001234-9' },
@@ -668,7 +678,7 @@ export const openApiDocument = {
         properties: {
           id: { type: 'string', format: 'uuid' }, fileName: { type: 'string' }, url: { type: 'string', description: 'Signed, short-lived URL' },
           title: nullableString, type: { type: 'string', example: 'application/pdf' }, size: { ...nullableString, example: '245 KB' },
-          category: { type: 'string', example: 'Invoice Document' }, isPrimary: { type: 'boolean' }, uploadedAt: nullableString,
+          category: { type: 'string', example: 'Invoice Document' }, isPrimary: { type: 'boolean' }, uploadedAt: { type: 'string', format: 'date-time', nullable: true, description: 'UTC (ISO 8601)' },
         },
       },
       LineItem: {
@@ -765,7 +775,7 @@ export const openApiDocument = {
           fromAddress: { type: 'string', example: 'facturacion@molinosagro.example' },
           to: { type: 'array', items: { type: 'string' } }, cc: { type: 'array', items: { type: 'string' } },
           subject: { type: 'string' }, body: { type: 'string', description: 'Plain text' },
-          receivedAt: { ...nullableString, example: '09/07/2026 09:30' },
+          receivedAt: { type: 'string', format: 'date-time', nullable: true, description: 'UTC (ISO 8601); shown in the user\'s time zone', example: '2026-07-09T12:30:00.000Z' },
           attachments: { type: 'array', items: ref('Attachment') },
         },
       },
@@ -780,11 +790,11 @@ export const openApiDocument = {
               firstInvoiceNumber: nullableString, secondInvoiceNumber: nullableString, vendorLegalName: { type: 'string' },
               invoiceDate: { type: 'string', format: 'date', nullable: true },
               expiryDays: { ...nullableString, example: '15 Days' },
-              invoiceExpiryDate: { ...nullableString, example: '17/07/2026 18:07' },
+              invoiceExpiryDate: { type: 'string', format: 'date-time', nullable: true, description: 'UTC (ISO 8601); shown in the user\'s time zone', example: '2026-07-17T21:07:00.000Z' },
               supportTeam: { type: 'boolean' }, preSettlementNumber: nullableString, creditNote: { type: 'boolean' },
               invoiceSubtotal: money, invoiceSubtotalWithTax: { ...money, nullable: true },
               invoiceNumber: { type: 'string', example: 'IN-GP-1015' },
-              emailReceptionDateTime: { ...nullableString, example: '21/09/2026 12:09' },
+              emailReceptionDateTime: { type: 'string', format: 'date-time', nullable: true, description: 'UTC (ISO 8601); shown in the user\'s time zone', example: '2026-09-21T15:09:00.000Z' },
               process: ref('NamedRef'), origin: ref('NamedRef'), destination: ref('NamedRef'),
               stage: { ...ref('NamedRef'), description: 'Current team (queue)' } as object,
               assignedUser: ref('NamedRef'),
@@ -841,7 +851,7 @@ export const openApiDocument = {
         type: 'object',
         properties: {
           invoiceId: { type: 'string' }, appId: { type: 'string' }, pdfFileName: { type: 'string' }, pdfUrl: { type: 'string' },
-          pdfTitle: nullableString, mimetype: { type: 'string' }, uploadedAt: { type: 'string' },
+          pdfTitle: nullableString, mimetype: { type: 'string' }, uploadedAt: { type: 'string', format: 'date-time', nullable: true, description: 'UTC (ISO 8601)' },
         },
       },
       InvoiceInput: {
@@ -857,7 +867,7 @@ export const openApiDocument = {
           amount: { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string' }], example: '18500.00' },
           status: { ...status, default: 'Pending', description: 'Case-insensitive' },
           receptionDate: { type: 'string', example: '2026-10-21', description: 'YYYY-MM-DD; defaults to today' },
-          emailReceptionDate: { ...nullableString, example: '2026-10-21 10:00 AM' },
+          emailReceptionDate: { ...nullableString, example: '2026-10-21T13:00:00.000Z', description: 'ISO 8601 with Z or an offset (the UI sends the user\'s local time in UTC); a value without a zone is taken as UTC' },
           assignedUserId: { type: 'string', format: 'uuid', nullable: true, description: 'Assign To: active user with access to the app' },
           country: { type: 'string', description: 'SJO: code or name (Configuration > Countries)', example: 'NIC' },
           businessUnit: { type: 'string', description: 'SJO: code or name (Configuration > Business Units)', example: 'CFN' },
@@ -968,6 +978,29 @@ export const openApiDocument = {
         },
       },
       NamedRef: { type: 'object', nullable: true, properties: { id: { type: 'string', format: 'uuid' }, name: { type: 'string' } } },
+      InvoiceAuditEvent: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          action: { type: 'string', enum: ['Created', 'Updated', 'Deleted'] },
+          changedAt: { type: 'string', format: 'date-time', example: '2026-11-24T13:05:00.000Z' },
+          user: {
+            type: 'object', nullable: true, description: 'null = system (sync, mailbox)',
+            properties: { id: { type: 'string', format: 'uuid', nullable: true }, name: { type: 'string', nullable: true } },
+          },
+          changes: {
+            type: 'array', description: 'Changed fields of an update (empty for Created / Deleted)',
+            items: {
+              type: 'object',
+              properties: {
+                field: { type: 'string', description: 'Column name (snake_case)', example: 'status' },
+                oldValue: { type: 'string', nullable: true, example: 'Pending' },
+                newValue: { type: 'string', nullable: true, example: 'Approved' },
+              },
+            },
+          },
+        },
+      },
       InvoiceDetailsInput: {
         type: 'object',
         properties: {

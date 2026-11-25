@@ -4,23 +4,15 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const toIsoDate = (value: Date | null | undefined): string | null =>
   value ? value.toISOString().slice(0, 10) : null;
 
-/** DATETIME2 -> "YYYY-MM-DD hh:mm AM" as shown in the Invoices grid. */
-export const toDisplayDateTime = (value: Date | null | undefined): string | null => {
-  if (!value) return null;
-  const hours = value.getUTCHours();
-  const h12 = hours % 12 === 0 ? 12 : hours % 12;
-  return `${toIsoDate(value)} ${pad(h12)}:${pad(value.getUTCMinutes())} ${hours < 12 ? 'AM' : 'PM'}`;
-};
-
-/** DATETIME2 -> "DD/MM/YYYY HH:mm" as shown on Invoice Detail. */
-export const toDayFirstDateTime = (value: Date | null | undefined): string | null => {
-  if (!value) return null;
-  return `${pad(value.getUTCDate())}/${pad(value.getUTCMonth() + 1)}/${value.getUTCFullYear()} ${pad(value.getUTCHours())}:${pad(value.getUTCMinutes())}`;
-};
+/**
+ * Timestamp (timestamptz, stored in UTC) -> ISO 8601 in UTC, e.g. "2026-11-24T13:05:00.000Z".
+ * The API never formats timestamps for display: the browser shows them in the user's time zone (MM/DD/YYYY).
+ */
+export const toIsoDateTime = (value: Date | null | undefined): string | null => (value ? value.toISOString() : null);
 
 /**
- * Accepts "YYYY-MM-DD", "YYYY-MM-DD hh:mm AM|PM" or any ISO-8601 string.
- * Values are treated as UTC wall-clock time, matching how they are rendered back.
+ * Accepts "YYYY-MM-DD", "YYYY-MM-DD hh:mm AM|PM" or any ISO-8601 string. The UI sends timestamps as ISO 8601
+ * with "Z" / an offset (the user's local time converted to UTC); values without a zone are taken as UTC.
  */
 export const parseDateTime = (value: string): Date | null => {
   const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i);
