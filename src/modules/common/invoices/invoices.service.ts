@@ -8,6 +8,7 @@ import { invoiceExtensionFor, invoiceExtensions } from './invoice-extensions.js'
 import {
   getInvoiceDetail,
   insertInvoices,
+  listInvoiceAudit,
   listInvoices,
   sendToPreviousTeam,
   updateInvoiceDetails,
@@ -60,8 +61,8 @@ export const createInvoices = (appModule: AppModule, inputs: CreateInvoiceInput[
 // ---- Invoice Details
 
 /** Status code as stored (the function matches codes case-insensitively). */
-export const changeInvoiceStatus = async (appSchema: AppSchema, invoiceCode: string, status: string) => {
-  await updateInvoiceStatus(appSchema, invoiceCode, status);
+export const changeInvoiceStatus = async (appSchema: AppSchema, invoiceCode: string, status: string, userId: string) => {
+  await updateInvoiceStatus(appSchema, invoiceCode, status, userId);
   const updated = await getInvoiceDetail(appSchema, invoiceCode);
   return updated?.invoice.status ?? status;
 };
@@ -97,7 +98,11 @@ export const saveInvoiceDetails = async (appModule: AppModule, invoiceCode: stri
   return getAppInvoice(appModule, invoiceCode);
 };
 
-export const sendInvoiceToPreviousTeam = (appSchema: AppSchema, invoiceCode: string) => sendToPreviousTeam(appSchema, invoiceCode);
+export const sendInvoiceToPreviousTeam = (appSchema: AppSchema, invoiceCode: string, userId: string) =>
+  sendToPreviousTeam(appSchema, invoiceCode, userId);
+
+/** Audit History tab: every create / update / delete of the invoice, newest first (recorded by a DB trigger). */
+export const getInvoiceAuditHistory = (appSchema: AppSchema, invoiceCode: string) => listInvoiceAudit(appSchema, invoiceCode);
 
 // ---- Attachments
 

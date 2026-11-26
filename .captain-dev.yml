@@ -1,0 +1,63 @@
+---
+kind: kubernetes
+type: api # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#kind-type
+app: lataminvoiceworkflow-dev-be
+team: lataminvoiceworkflow # https://harbourmaster-docs.cglcloud.com/team/overview.html
+docker_image: lataminvoiceworkflow/lataminvoiceworkflow-dev-be # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#docker-image
+internal:  true # https://captain-docs.cglcloud.com/examples/kubernetes/internal-public.html
+replicas: 2 # https://captain-docs.cglcloud.com/examples/kubernetes/scaling/replicas.html
+container_port: 3000 # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#container-port
+healthcheck: # https://captain-docs.cglcloud.com/examples/kubernetes/healthcheck.html
+  path: /health
+iam:
+  default:
+    catwalk: true
+
+secrets:
+  dev:
+    hrbackend:
+      version: latest
+database:
+  type: postgres
+  version: 16
+  apply_immediately: true
+  datadog_metrics: true
+
+storage:
+  s3:
+    lataminvoiceworkflowdev:
+      cors_rules:
+        - allowed_methods:
+            - PUT
+            - POST
+            - GET
+            - DELETE
+            - HEAD
+          allowed_origins:
+            - http://localhost:3000
+            - http://localhost:5173
+            - https://lataminvoiceworkflow.dev.cglcloud.in
+          allowed_headers:
+            - "*"
+          expose_headers:
+            - ETag
+          max_age_seconds: 3000
+
+      lifecycle_rules:
+        - rule_name: temporary-files
+          prefix: tmp/
+          expiration_days: 7
+depends_on: # https://captain-docs.cglcloud.com/examples/kubernetes/network-policy.html
+  default:
+    fqdn:
+      - address: lataminvoiceworkflow.cluster-cmqq327qzdqr.us-east-1.rds.amazonaws.com
+        protocol: "tcp"
+        ports:
+        - "5432"
+    uri:
+      - "https://signin.aws.amazon.com"
+      - "https://s3.us-east-1.amazonaws.com"
+      - "https://sts.us-east-1.amazonaws.com"
+      - "https://lataminvoiceworkflow.s3.us-east-1.amazonaws.com"
+      - "https://login.microsoftonline.com"
+    

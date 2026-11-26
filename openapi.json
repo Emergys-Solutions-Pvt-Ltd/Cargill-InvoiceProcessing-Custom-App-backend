@@ -733,6 +733,52 @@
         }
       }
     },
+    "/apps/{appId}/invoices/{invoiceId}/audit-history": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AppId"
+        },
+        {
+          "$ref": "#/components/parameters/InvoiceId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Invoices"
+        ],
+        "summary": "Invoice Details \"Audit History\" tab - created / updated / deleted events, newest first",
+        "description": "Recorded by a database trigger for every change of the invoice row, by the API (user = the signed-in user) or by background jobs (user = null: SAP / OnBase sync, mailbox). Updates list the changed fields; reference fields (process, team, assigned user, cities ...) hold the names at the time of the change.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InvoiceAuditEvent"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          }
+        }
+      }
+    },
     "/apps/{appId}/invoices/{invoiceId}/status": {
       "parameters": [
         {
@@ -4078,8 +4124,10 @@
           },
           "emailReceptionDate": {
             "type": "string",
+            "format": "date-time",
             "nullable": true,
-            "example": "2026-07-09 09:30 AM"
+            "description": "UTC (ISO 8601); shown in the user's time zone",
+            "example": "2026-07-09T12:30:00.000Z"
           },
           "invoice1a": {
             "type": "string",
@@ -4237,7 +4285,9 @@
           },
           "uploadedAt": {
             "type": "string",
-            "nullable": true
+            "format": "date-time",
+            "nullable": true,
+            "description": "UTC (ISO 8601)"
           }
         }
       },
@@ -4917,8 +4967,10 @@
           },
           "receivedAt": {
             "type": "string",
+            "format": "date-time",
             "nullable": true,
-            "example": "09/07/2026 09:30"
+            "description": "UTC (ISO 8601); shown in the user's time zone",
+            "example": "2026-07-09T12:30:00.000Z"
           },
           "attachments": {
             "type": "array",
@@ -4966,8 +5018,10 @@
               },
               "invoiceExpiryDate": {
                 "type": "string",
+                "format": "date-time",
                 "nullable": true,
-                "example": "17/07/2026 18:07"
+                "description": "UTC (ISO 8601); shown in the user's time zone",
+                "example": "2026-07-17T21:07:00.000Z"
               },
               "supportTeam": {
                 "type": "boolean"
@@ -4996,8 +5050,10 @@
               },
               "emailReceptionDateTime": {
                 "type": "string",
+                "format": "date-time",
                 "nullable": true,
-                "example": "21/09/2026 12:09"
+                "description": "UTC (ISO 8601); shown in the user's time zone",
+                "example": "2026-09-21T15:09:00.000Z"
               },
               "process": {
                 "$ref": "#/components/schemas/NamedRef"
@@ -5354,7 +5410,10 @@
             "type": "string"
           },
           "uploadedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "UTC (ISO 8601)"
           }
         }
       },
@@ -5421,7 +5480,8 @@
           "emailReceptionDate": {
             "type": "string",
             "nullable": true,
-            "example": "2026-10-21 10:00 AM"
+            "example": "2026-10-21T13:00:00.000Z",
+            "description": "ISO 8601 with Z or an offset (the UI sends the user's local time in UTC); a value without a zone is taken as UTC"
           },
           "assignedUserId": {
             "type": "string",
@@ -5879,6 +5939,68 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "InvoiceAuditEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "Created",
+              "Updated",
+              "Deleted"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-24T13:05:00.000Z"
+          },
+          "user": {
+            "type": "object",
+            "nullable": true,
+            "description": "null = system (sync, mailbox)",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "nullable": true
+              },
+              "name": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "changes": {
+            "type": "array",
+            "description": "Changed fields of an update (empty for Created / Deleted)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "Column name (snake_case)",
+                  "example": "status"
+                },
+                "oldValue": {
+                  "type": "string",
+                  "nullable": true,
+                  "example": "Pending"
+                },
+                "newValue": {
+                  "type": "string",
+                  "nullable": true,
+                  "example": "Approved"
+                }
+              }
+            }
           }
         }
       },

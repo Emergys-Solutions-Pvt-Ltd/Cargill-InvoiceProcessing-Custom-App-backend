@@ -138,3 +138,15 @@ export interface NewInvoice {
   assignedUserId: string | null;
   extraColumns: Record<string, unknown>;
 }
+
+/** One Audit History event (app.invoice_audit_log): who created / changed / deleted the invoice, and what changed. */
+export interface InvoiceAuditEvent {
+  id: string;
+  action: 'Created' | 'Updated' | 'Deleted';
+  /** Changed columns (snake_case) for updates; reference ids already resolved to names. Empty for created / deleted. */
+  changes: { field: string; oldValue: string | null; newValue: string | null }[];
+  actorUserId: string | null;
+  /** NULL = system (SAP / OnBase sync, mailbox) or a deleted user. */
+  actorName: string | null;
+  changedAt: Date;
+}

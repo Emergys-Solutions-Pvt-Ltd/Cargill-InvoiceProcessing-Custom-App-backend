@@ -1,0 +1,94 @@
+version: "1"
+steps:
+ 
+  - name: install
+    image: node:24-alpine
+    commands:
+      - npm install
+
+  - name: build docker image for development
+    image: docker-utilities.binrepo.cglcloud.in/enablement/docker-plugin:3-stable
+    ruleset:
+      if:
+        branch: [development]
+        event: [push]
+    parameters:
+      dockerfile: ./Dockerfile.DEV
+      team: lataminvoiceworkflow
+      repo: lataminvoiceworkflow-dev-be
+      tags:
+        - ${VELA_BUILD_COMMIT:0:7}
+
+  - name: build docker image for uat
+    image: docker-utilities.binrepo.cglcloud.in/enablement/docker-plugin:3-stable
+    ruleset:
+      if:
+        branch: [stage]
+        event: [push]
+    parameters:
+      dockerfile: ./Dockerfile.UAT
+      team: lataminvoiceworkflow
+      repo: lataminvoiceworkflow-stg-be
+      tags:
+        - ${VELA_BUILD_COMMIT:0:7}
+
+  - name: build docker image for production
+    image: docker-utilities.binrepo.cglcloud.in/enablement/docker-plugin:3-stable
+    ruleset:
+      if:
+        branch: [main]
+        event: [push]
+    parameters:
+      dockerfile: ./Dockerfile
+      team: lataminvoiceworkflow
+      repo: lataminvoiceworkflow-be
+      tags:
+        - ${VELA_BUILD_COMMIT:0:7}
+ 
+  - name: deploy on Dev Environment
+    image: docker-utilities.binrepo.cglcloud.in/enablement/captain:1-stable
+    ruleset:
+      if:
+        branch: [development]
+        event: [push]
+    parameters:
+      captain_file: .captain-dev.yml
+      env: dev
+      version: "${VELA_BUILD_COMMIT:0:7}"
+      run_apply: true
+
+  - name: deploy on UAT Environment
+    image: docker-utilities.binrepo.cglcloud.in/enablement/captain:1-stable
+    ruleset:
+      if:
+        branch: [stage]
+        event: [push]
+    parameters:
+      captain_file: .captain-uat.yml
+      env: stage
+      version: "${VELA_BUILD_COMMIT:0:7}"
+      run_apply: true
+
+  - name: deploy on Prod Environment
+    image: docker-utilities.binrepo.cglcloud.in/enablement/captain:1-stable
+    ruleset:
+      if:
+        branch: [main]
+        event: [push]
+    parameters:
+      captain_file: .captain.yml
+      env: prod
+      version: "${VELA_BUILD_COMMIT:0:7}"
+      run_apply: true
+
+  - name: Validate API specification
+    image: docker-utilities.binrepo.cglcloud.in/apiplatformcore/capi-openapi-plugin:2-stable
+    ruleset:
+      if:
+        branch: [development]
+        event: [push]
+    parameters:
+      target_environment: ENG
+      spec_file: openapi-spec.yml
+      publish: true
+

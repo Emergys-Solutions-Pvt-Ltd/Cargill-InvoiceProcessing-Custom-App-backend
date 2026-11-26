@@ -1,7 +1,17 @@
-import { callFunction, callFunctionSingle, toDate, toPageMeta, type DbDate, type PageColumns } from '../../../core/db/procedures.js';
+import {
+  callFunction,
+  callFunctionAs,
+  callFunctionSingle,
+  callFunctionSingleAs,
+  toDate,
+  toPageMeta,
+  type DbDate,
+  type PageColumns,
+} from '../../../core/db/procedures.js';
 import type { AppModule, AppSchema } from '../apps/apps.models.js';
 import { mapAttachmentResult, type AttachmentResult } from '../attachments/attachments.dal.js';
 import type {
+  InvoiceAuditEvent,
   InvoiceDetail,
   InvoiceDetailsInput,
   InvoiceExtensionData,
@@ -231,7 +241,7 @@ const udtInvoiceInput = (rows: NewInvoice[]) =>
  * Returns the created invoice codes in request order.
  */
 export const insertInvoices = async (appModule: AppModule, invoices: NewInvoice[], userId: string): Promise<string[]> => {
-  const rows = await callFunction<{ code: string }>(`${appModule.appSchema}.usp_invoice_create_batch`, {
+  const rows = await callFunctionAs<{ code: string }>(userId, `${appModule.appSchema}.usp_invoice_create_batch`, {
     p_module_id: appModule.moduleId,
     p_created_by: userId,
     p_invoices: udtInvoiceInput(invoices),
@@ -240,13 +250,13 @@ export const insertInvoices = async (appModule: AppModule, invoices: NewInvoice[
 };
 
 /** Raises CA400 for an unknown / inactive status code, CA404 when the invoice does not exist. */
-export const updateInvoiceStatus = async (appSchema: AppSchema, code: string, status: InvoiceStatus) => {
-  await callFunctionSingle(`${appSchema}.usp_invoice_update_status`, { p_invoice_code: code, p_status: status });
+export const updateInvoiceStatus = async (appSchema: AppSchema, code: string, status: InvoiceStatus, userId: string) => {
+  await callFunctionSingleAs(userId, `${appSchema}.usp_invoice_update_status`, { p_invoice_code: code, p_status: status });
 };
 
 /** Invoice Details "Save". NULL clears a field. Raises CA400 (unknown / inactive reference), CA404. */
 export const updateInvoiceDetails = async (appSchema: AppSchema, code: string, userId: string, input: InvoiceDetailsInput) => {
-  await callFunctionSingle(`${appSchema}.usp_invoice_update_details`, {
+  await callFunctionSingleAs(userId, `${appSchema}.usp_invoice_update_details`, {
     p_invoice_code: code,
     p_process_id: input.processId,
     p_origin_city_id: input.originCityId,
@@ -259,9 +269,33 @@ export const updateInvoiceDetails = async (appSchema: AppSchema, code: string, u
 };
 
 /** Moves the invoice to the previous team (queue). Raises CA404, CA409 (no team / already first). */
-export const sendToPreviousTeam = async (appSchema: AppSchema, code: string): Promise<{ id: string; name: string }> => {
-  const team = await callFunctionSingle<{ id: string; name: string }>(`${appSchema}.usp_invoice_send_to_previous_team`, {
+export const sendToPreviousTeam = async (appSchema: AppSchema, code: string, userId: string): Promise<{ id: string; name: string }> => {
+  const team = await callFunctionSingleAs<{ id: string; name: string }>(userId, `${appSchema}.usp_invoice_send_to_previous_team`, {
     p_invoice_code: code,
   });
   return { id: team.id, name: team.name };
 };
+
+// ---- Audit History: <app>.usp_invoice_audit_list (result type app.udt_invoice_audit_result) ----
+
+interface InvoiceAuditResult {
+  id: string;
+  action: string;
+  changes: { field: string; oldValue: string | null; newValue: string | null }[] | null;
+  actor_user_id: string | null;
+  actor_name: string | null;
+  created_at: Date;
+}
+
+const toInvoiceAuditEvent = (r: InvoiceAuditResult): InvoiceAuditEvent => ({
+  id: r.id,
+  action: r.action as InvoiceAuditEvent['action'],
+  changes: (r.changes ?? []).map((c) => ({ field: c.field, oldValue: c.oldValue ?? null, newValue: c.newValue ?? null })),
+  actorUserId: r.actor_user_id,
+  actorName: r.actor_name,
+  changedAt: r.created_at,
+});
+
+/** Created / updated / deleted events of one invoice, newest first. Raises CA404 when the invoice does not exist. */
+export const listInvoiceAudit = async (appSchema: AppSchema, code: string): Promise<InvoiceAuditEvent[]> =>
+  (await callFunction<InvoiceAuditResult>(`${appSchema}.usp_invoice_audit_list`, { p_invoice_code: code })).map(toInvoiceAuditEvent);

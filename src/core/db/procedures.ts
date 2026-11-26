@@ -9,20 +9,67 @@ import { pool } from './pool.js';
 const FUNCTION_NAME = /^(?:(app|app_auth|gpp|sjo|rospbu)\.)?usp_[a-z_]+$/;
 const ARG_NAME = /^p_[a-z0-9_]+$/;
 
-export const callFunction = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T[]> => {
+/** Validated `SELECT * FROM <schema>.usp_x(p_a => $1, ...)` and its values. */
+const functionCall = (name: string, args: Record<string, unknown>) => {
   if (!FUNCTION_NAME.test(name)) throw new Error(`Invalid function name: ${name}`);
   const keys = Object.keys(args);
   for (const key of keys) if (!ARG_NAME.test(key)) throw new Error(`Invalid argument name: ${key}`);
 
   const argList = keys.map((key, i) => `${key} => $${i + 1}`).join(', ');
   const qualified = name.includes('.') ? name : `app.${name}`;
-  const result = await pool.query(`SELECT * FROM ${qualified}(${argList})`, keys.map((k) => args[k]));
+  return { sql: `SELECT * FROM ${qualified}(${argList})`, values: keys.map((k) => args[k]) };
+};
+
+export const callFunction = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T[]> => {
+  const { sql, values } = functionCall(name, args);
+  const result = await pool.query(sql, values);
   return result.rows as T[];
+};
+
+/** The part of a pg client used to run statements. */
+export interface Queryable {
+  query: (sql: string, values?: unknown[]) => Promise<{ rows: unknown[] }>;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Runs one statement in a transaction with the session setting app.user_id = actorId (SET LOCAL semantics:
+ * gone at COMMIT / ROLLBACK, so pooled connections never keep it). Database triggers read it to record who
+ * made a change (the invoice Audit History, app.ufn_invoice_audit_trigger).
+ */
+export const queryAsActor = async (client: Queryable, actorId: string, sql: string, values: unknown[]) => {
+  if (!UUID.test(actorId)) throw new Error('Invalid actor id');
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.user_id', $1, true)", [actorId]);
+    const result = await client.query(sql, values);
+    await client.query('COMMIT');
+    return result.rows;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  }
+};
+
+/** callFunction on behalf of a user: the changes it makes are attributed to actorId (see queryAsActor). */
+export const callFunctionAs = async <T>(actorId: string, name: string, args: Record<string, unknown> = {}): Promise<T[]> => {
+  const { sql, values } = functionCall(name, args);
+  const client = await pool.connect();
+  try {
+    return (await queryAsActor(client, actorId, sql, values)) as T[];
+  } finally {
+    client.release();
+  }
 };
 
 /** For functions that return exactly one composite value (non-SETOF). */
 export const callFunctionSingle = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T> =>
   (await callFunction<T>(name, args))[0];
+
+/** callFunctionSingle on behalf of a user (see callFunctionAs). */
+export const callFunctionSingleAs = async <T>(actorId: string, name: string, args: Record<string, unknown> = {}): Promise<T> =>
+  (await callFunctionAs<T>(actorId, name, args))[0];
 
 // ---- Paging columns present on every row of the *_list_result types ----
 

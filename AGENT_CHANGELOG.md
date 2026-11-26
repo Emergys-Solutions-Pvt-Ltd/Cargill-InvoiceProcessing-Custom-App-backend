@@ -45,6 +45,43 @@ Team dropdown on the Add / Edit User form. Teams are read from the existing `GET
 ### Still to do / known issues
 - No new unit tests (users module has none); typecheck + 183 tests pass.
 
+---
+
+## 2026-11-24 — Date/time localization: timestamps as UTC ISO 8601 (Feature: localization)
+**Agent:** backend-agent · **Status:** Done (typecheck, 192 tests) · **Handoffs:** none
+
+### What changed
+- `src/core/utils/format.ts` — `toIsoDateTime` (UTC ISO 8601) replaces `toDisplayDateTime` / `toDayFirstDateTime`, which formatted
+  timestamps as UTC wall-clock text ("2026-07-09 09:30 AM", "21/09/2026 12:09") so users saw UTC, not their own time.
+- Invoices (`emailReceptionDate`, `emailReceptionDateTime`, `invoiceExpiryDate`, source email `receivedAt`) and attachments
+  (`uploadedAt`, PDF metadata) now return ISO 8601 UTC; date-only fields stay `YYYY-MM-DD`. OpenAPI + `openapi.json` updated.
+- `parseDateTime` documented: the UI sends ISO with Z / offset; values without a zone are still taken as UTC (CSV / API clients).
+- `test/unit/format.test.ts` (new, 4 tests).
+
+### Why
+Localization: store in UTC (the database already uses timestamptz everywhere), show in the user's time zone as MM/DD/YYYY.
+The frontend formats; this changes the response format of the fields above (frontend updated in the same task).
+
+---
+
+## 2026-11-24 — Invoice Audit History API + acting user on invoice writes (Feature: invoice-audit-history)
+**Agent:** backend-agent · **Status:** Done (typecheck, 188 tests) · **Handoffs:** none (DB objects added in the same task)
+
+### What changed
+- `src/core/db/procedures.ts` — `callFunctionAs` / `callFunctionSingleAs(actorId, ...)`: one transaction with
+  `set_config('app.user_id', actorId, true)` before the function, so the database audit trigger records who made the change
+  (transaction-local: pooled connections never keep it). `queryAsActor` is the testable core (uuid check, ROLLBACK on error).
+- Invoice writes now run as the signed-in user: create / bulk create, status change, Details save, send to previous team,
+  SJO fields save (`invoices.dal.ts`, `sjo-fields.dal.ts`; `updateInvoiceStatus` / `sendToPreviousTeam` take the user id).
+- `GET /api/apps/:appId/invoices/:invoiceId/audit-history` -> `{ data: [{ id, action, changedAt, user, changes }] }`
+  (`<app>.usp_invoice_audit_list`; user null = system). OpenAPI + `openapi.json` updated.
+- `test/unit/invoice-audit.test.ts` (new, 5 tests).
+
+### Why
+Invoice Details "Audit History" tab.
+
+---
+
 ## 2026-11-23 — Microsoft Entra ID sign-in, server-side sessions, 30-minute idle timeout (Feature: sso-entra-id)
 **Agent:** backend-agent · **Status:** Done (unit-tested; not tried against a real tenant) · **Handoffs:** none
 

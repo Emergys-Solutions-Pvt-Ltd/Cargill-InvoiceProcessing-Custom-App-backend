@@ -1,8 +1,8 @@
 import { signedAttachmentUrl } from '../../../core/utils/file-url.js';
-import { toDayFirstDateTime, toDisplayDateTime, toIsoDate, toMoney, toNumberString } from '../../../core/utils/format.js';
+import { toIsoDate, toIsoDateTime, toMoney, toNumberString } from '../../../core/utils/format.js';
 import { toAttachment } from '../attachments/attachments.mapper.js';
 import { invoiceExtensions } from './invoice-extensions.js';
-import type { InvoiceDetail, InvoiceRow, LineItemRow, SourceEmailRow } from './invoices.models.js';
+import type { InvoiceAuditEvent, InvoiceDetail, InvoiceRow, LineItemRow, SourceEmailRow } from './invoices.models.js';
 
 // ---- DTOs: invoices as the API returns them; app extensions add their own fields ----
 
@@ -27,7 +27,7 @@ export const toInvoiceListItem = (row: InvoiceRow) => {
     id: row.invoiceCode,
     appId: row.moduleSlug,
     receptionDate: toIsoDate(row.receptionDate),
-    emailReceptionDate: toDisplayDateTime(row.emailReceptionDate),
+    emailReceptionDate: toIsoDateTime(row.emailReceptionDate),
     invoice1a: row.invoice1a,
     invoice2a: row.invoice2a,
     countryStation: row.countryStation,
@@ -57,7 +57,7 @@ export const toSourceEmail = (email: SourceEmailRow) => ({
   cc: splitAddresses(email.ccAddresses),
   subject: email.subject,
   body: email.bodyText ?? '',
-  receivedAt: toDayFirstDateTime(email.receivedAt),
+  receivedAt: toIsoDateTime(email.receivedAt),
   attachments: email.attachments.map(toAttachment),
 });
 
@@ -88,7 +88,7 @@ export const toInvoiceDetail = ({ invoice: row, attachments, lineItems, sourceEm
     vendorLegalName: row.vendorName,
     invoiceDate: toIsoDate(row.invoiceDate),
     expiryDays: row.expiryDays === null ? null : `${row.expiryDays} Days`,
-    invoiceExpiryDate: toDayFirstDateTime(row.invoiceExpiryDate),
+    invoiceExpiryDate: toIsoDateTime(row.invoiceExpiryDate),
     supportTeam: row.supportTeam,
     preSettlementNumber: row.preSettlementNumber,
     creditNote: row.creditNote,
@@ -96,7 +96,7 @@ export const toInvoiceDetail = ({ invoice: row, attachments, lineItems, sourceEm
     invoiceSubtotalWithTax: toMoney(row.invoiceSubtotalWithTax),
     // Super User workflow fields (Invoice Details page)
     invoiceNumber: `IN-${row.invoicePrefix}-${suffix}`,
-    emailReceptionDateTime: toDayFirstDateTime(row.emailReceptionDate),
+    emailReceptionDateTime: toIsoDateTime(row.emailReceptionDate),
     process: row.processId === null ? null : { id: row.processId, name: row.processName },
     origin: row.originCityId === null ? null : { id: row.originCityId, name: row.originName },
     destination: row.destinationCityId === null ? null : { id: row.destinationCityId, name: row.destinationName },
@@ -114,3 +114,12 @@ export const toInvoiceDetail = ({ invoice: row, attachments, lineItems, sourceEm
     ...extensionFields(row, 'detailFields'),
   };
 };
+
+/** Audit History event. changedAt is ISO 8601 (UTC); the UI shows it in the user's time zone. user null = system. */
+export const toInvoiceAuditEvent = (e: InvoiceAuditEvent) => ({
+  id: e.id,
+  action: e.action,
+  changedAt: e.changedAt.toISOString(),
+  user: e.actorUserId || e.actorName ? { id: e.actorUserId, name: e.actorName } : null,
+  changes: e.changes,
+});

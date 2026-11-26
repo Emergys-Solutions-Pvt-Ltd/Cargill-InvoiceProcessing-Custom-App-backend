@@ -44,16 +44,6 @@ RUN set -eux; \
            /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg /root/.npm /tmp/*; \
     node --version
 
-ENV NODE_ENV=production \
-    PORT=4000 \
-    STORAGE_DIR=storage/attachments \
-    SESSION_IDLE_TIMEOUT_MINUTES=30 \
-    AUTH_PASSWORD_LOGIN_ENABLED=true \
-    AZURE_AD_ENABLED=false \
-    AZURE_AD_TENANT_ID="" \
-    AZURE_AD_CLIENT_ID="" \
-    AZURE_AD_AUDIENCE="" \
-    AZURE_AD_REQUIRED_SCOPE=access_as_user
 WORKDIR /app
 
 COPY --from=deps  --chown=node:node /app/node_modules ./node_modules

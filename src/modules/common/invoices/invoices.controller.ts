@@ -2,14 +2,15 @@ import express, { Router, type Request, type Response } from 'express';
 import { parse } from '../../../core/http/validate.js';
 import { HttpError } from '../../../core/http/http-error.js';
 import { signedAttachmentUrl } from '../../../core/utils/file-url.js';
-import { toDisplayDateTime } from '../../../core/utils/format.js';
+import { toIsoDateTime } from '../../../core/utils/format.js';
 import type { AppModule } from '../apps/apps.models.js';
 import { toAttachment } from '../attachments/attachments.mapper.js';
-import { toInvoiceDetail } from './invoices.mapper.js';
+import { toInvoiceAuditEvent, toInvoiceDetail } from './invoices.mapper.js';
 import { attachmentUploadQuery, invoiceCodeParam, invoiceStatusBody } from './invoices.schemas.js';
 import {
   changeInvoiceStatus,
   getAppInvoice,
+  getInvoiceAuditHistory,
   invoiceDetailsSchema,
   saveInvoiceDetails,
   sendInvoiceToPreviousTeam,
@@ -39,7 +40,7 @@ router.get('/:invoiceId/pdf-attachment', async (req, res) => {
     pdfUrl: signedAttachmentUrl(pdf.appSchema, pdf.id),
     pdfTitle: pdf.title,
     mimetype: pdf.mimeType,
-    uploadedAt: toDisplayDateTime(pdf.uploadedAt),
+    uploadedAt: toIsoDateTime(pdf.uploadedAt),
   });
 });
 
@@ -49,11 +50,19 @@ router.get('/:invoiceId/attachments', async (req, res) => {
   res.json(attachments.map(toAttachment));
 });
 
+/** GET /api/apps/:appId/invoices/:invoiceId/audit-history - Audit History tab: created / updated / deleted events, newest first */
+router.get('/:invoiceId/audit-history', async (req, res) => {
+  const appModule = res.locals.appModule as AppModule;
+  const { invoiceId } = parse(invoiceCodeParam, req.params);
+  const events = await getInvoiceAuditHistory(appModule.appSchema, invoiceId);
+  res.json({ data: events.map(toInvoiceAuditEvent) });
+});
+
 /** PATCH /api/apps/:appId/invoices/:invoiceId/status  { status } */
 router.patch('/:invoiceId/status', async (req, res) => {
   const { appModule, invoice } = await loadInvoice(req, res);
   const { status } = parse(invoiceStatusBody, req.body);
-  const stored = await changeInvoiceStatus(appModule.appSchema, invoice.invoiceCode, status);
+  const stored = await changeInvoiceStatus(appModule.appSchema, invoice.invoiceCode, status, req.user!.id);
   res.json({ message: 'Invoice status updated', data: { id: invoice.invoiceCode, status: stored } });
 });
 
@@ -68,7 +77,7 @@ router.put('/:invoiceId/details', async (req, res) => {
 /** POST /api/apps/:appId/invoices/:invoiceId/send-to-previous-team - move back one team (queue) */
 router.post('/:invoiceId/send-to-previous-team', async (req, res) => {
   const { appModule, invoice } = await loadInvoice(req, res);
-  const team = await sendInvoiceToPreviousTeam(appModule.appSchema, invoice.invoiceCode);
+  const team = await sendInvoiceToPreviousTeam(appModule.appSchema, invoice.invoiceCode, req.user!.id);
   res.json({ message: `Invoice sent back to ${team.name}`, data: { id: invoice.invoiceCode, stage: team } });
 });
 

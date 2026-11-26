@@ -1,0 +1,34 @@
+---
+kind: kubernetes
+type: api # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#kind-type
+app: lataminvoiceworkflow-be
+team: lataminvoiceworkflow # https://harbourmaster-docs.cglcloud.com/team/overview.html
+docker_image: lataminvoiceworkflow/lataminvoiceworkflow-be # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#docker-image
+internal:  true # https://captain-docs.cglcloud.com/examples/kubernetes/internal-public.html
+replicas: 4 # https://captain-docs.cglcloud.com/examples/kubernetes/scaling/replicas.html
+container_port: 3000 # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#container-port
+healthcheck: # https://captain-docs.cglcloud.com/examples/kubernetes/healthcheck.html
+  path: /health
+iam:
+  prod:
+    catwalk: true
+secrets:
+  prod:
+    nonhrrfarchivebe:
+      version: 4
+
+depends_on: # https://captain-docs.cglcloud.com/examples/kubernetes/network-policy.html
+  prod:
+    fqdn:
+      - address: lataminvoiceworkflow-cluster.cluster-cval3wrvltxn.us-east-1.rds.amazonaws.com
+        protocol: "tcp"
+        ports:
+        - "5432"
+    uri:
+      - "https://signin.aws.amazon.com"
+      - "https://s3.us-east-1.amazonaws.com"
+      - "https://sts.us-east-1.amazonaws.com"
+    
+      # - "https://lataminvoiceworkflow.s3.us-east-1.amazonaws.com"
+
+

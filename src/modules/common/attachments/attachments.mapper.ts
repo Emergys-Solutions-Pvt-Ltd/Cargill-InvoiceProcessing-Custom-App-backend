@@ -1,5 +1,5 @@
 import { signedAttachmentUrl } from '../../../core/utils/file-url.js';
-import { toDisplayDateTime } from '../../../core/utils/format.js';
+import { toIsoDateTime } from '../../../core/utils/format.js';
 import type { AttachmentRow } from './attachments.models.js';
 
 // ---- DTOs: attachment rows as the API returns them ----
@@ -21,5 +21,5 @@ export const toAttachment = (att: AttachmentRow) => ({
   size: formatSize(att.sizeBytes),
   category: att.category,
   isPrimary: att.isPrimary,
-  uploadedAt: toDisplayDateTime(att.uploadedAt),
+  uploadedAt: toIsoDateTime(att.uploadedAt),
 });

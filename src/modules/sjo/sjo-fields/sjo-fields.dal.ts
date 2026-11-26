@@ -1,4 +1,4 @@
-import { callFunctionSingle, toDate, type DbDate } from '../../../core/db/procedures.js';
+import { callFunctionSingleAs, toDate, type DbDate } from '../../../core/db/procedures.js';
 import type { SjoFieldsInput, SjoFieldsRow } from './sjo-fields.models.js';
 
 // ---- Data access: sjo.udt_invoice_sjo_fields_result (sjo_fields column of usp_invoice_list /
@@ -39,7 +39,7 @@ export const mapSjoFieldsResult = (r: SjoFieldsResult): SjoFieldsRow => ({
 
 /** Invoice Details "Save" of the SJO fields (insert or update). Raises CA400 (not SJO, missing / inactive value), CA404. */
 export const saveSjoFields = async (code: string, userId: string, input: SjoFieldsInput) => {
-  await callFunctionSingle('sjo.usp_invoice_sjo_fields_save', {
+  await callFunctionSingleAs(userId, 'sjo.usp_invoice_sjo_fields_save', {
     p_invoice_code: code,
     p_updated_by: userId,
     p_country_id: input.countryId,

@@ -196,6 +196,7 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | GET | `/apps/:appId/invoices/:invoiceId/attachments` | Invoice Detail | Attachment list |
 | GET | `/apps/:appId/invoices/:invoiceId/pdf-attachment` | PDF preview | Primary PDF metadata |
 | PATCH | `/apps/:appId/invoices/:invoiceId/status` | – | `{ status }` |
+| GET | `/apps/:appId/invoices/:invoiceId/audit-history` | Invoice Details "Audit History" | `{ data: [{ id, action, changedAt, user, changes: [{ field, oldValue, newValue }] }] }`, newest first; user null = system |
 | PUT | `/apps/:appId/invoices/:invoiceId/details` | Invoice Details "Save" | `{ processId, originCityId, destinationCityId, claimNumber, additionalInfo, assignedUserId }`; null clears |
 | POST | `/apps/:appId/invoices/:invoiceId/send-to-previous-team` | Invoice Details | Moves the invoice to the previous team (queue) by Teams sort order; 409 at the first team |
 | POST | `/apps/:appId/invoices/:invoiceId/attachments?fileName=x.pdf` | PDF viewer upload icon | Raw PDF body (`Content-Type: application/pdf`, max 20 MB), stored by the attachment storage service (S3 or local) under `<App>/<YYYY>/<Mon>/<file name>`; becomes the primary PDF unless `primary=false` |
