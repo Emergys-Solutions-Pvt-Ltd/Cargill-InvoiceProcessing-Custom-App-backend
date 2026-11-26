@@ -11,6 +11,9 @@ export interface UserListItem {
   status: UserStatus;
   authProvider: 'LOCAL' | 'AD';
   assignedApps: string[];
+  /** The user's single team (app.teams, Settings > Configuration > Teams); null = no team. */
+  teamId: string | null;
+  teamName: string | null;
 }
 
 export interface LoginUserRecord extends UserListItem {
@@ -33,6 +36,7 @@ export interface CreateUserInput {
   authProvider: 'LOCAL' | 'AD';
   passwordHash: string | null;
   appCodes: string[];
+  teamId: string | null;
 }
 
 export interface UpdateUserInput {
@@ -42,4 +46,6 @@ export interface UpdateUserInput {
   status?: UserStatus;
   /** Replaces the assigned applications when provided. */
   appCodes?: string[];
+  /** A team id moves the user to that team, null removes the team, undefined keeps it. */
+  teamId?: string | null;
 }

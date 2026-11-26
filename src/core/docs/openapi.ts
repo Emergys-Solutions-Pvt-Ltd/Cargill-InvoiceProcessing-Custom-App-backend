@@ -932,6 +932,8 @@ export const openApiDocument = {
           role: { type: 'string', enum: ['Admin', 'User'] }, status: { type: 'string', enum: ['Active', 'Suspended'] },
           authProvider: { type: 'string', enum: ['LOCAL', 'AD'] },
           assignedApps: { type: 'array', items: { type: 'string' }, example: ['GP', 'sjo'] },
+          teamId: { type: 'string', format: 'uuid', nullable: true, description: 'The single team of the user (Settings > Configuration > Teams)' },
+          teamName: { type: 'string', nullable: true },
         },
       },
       UserEnvelope: { type: 'object', properties: { message: { type: 'string' }, data: ref('User') } },
@@ -944,6 +946,10 @@ export const openApiDocument = {
           authProvider: { type: 'string', enum: ['LOCAL', 'AD'], default: 'AD' },
           password: { type: 'string', format: 'password', minLength: 8, description: 'Required for LOCAL users' },
           assignedApps: { type: 'array', items: { type: 'string' }, default: [], example: ['GP', 'sjo'] },
+          teamId: {
+            type: 'string', format: 'uuid', nullable: true, default: null,
+            description: 'One active team id from GET /api/master-data/teams/options (a user belongs to at most one team)',
+          },
         },
       },
       UpdateUserRequest: {
@@ -953,6 +959,10 @@ export const openApiDocument = {
           role: { type: 'string', enum: ['Admin', 'User'] },
           status: { type: 'string', enum: ['Active', 'Suspended'] },
           assignedApps: { type: 'array', items: { type: 'string' } },
+          teamId: {
+            type: 'string', format: 'uuid', nullable: true,
+            description: 'Moves the user to this team (must be active unless unchanged); null removes the team; omit to keep it',
+          },
         },
       },
       Lookups: {

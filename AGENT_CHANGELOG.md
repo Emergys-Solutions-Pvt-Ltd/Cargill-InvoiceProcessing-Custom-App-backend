@@ -26,6 +26,25 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-11-25 — User team assignment (Feature: users-team)
+**Agent:** backend-agent · **Status:** Done · **Handoffs:** none
+
+### What changed
+- `src/modules/auth/users/*` — users carry `teamId` / `teamName`; `POST /api/users` accepts `teamId` (uuid or null); `PUT /api/users/:id` accepts `teamId` (uuid moves, null removes, omitted keeps)
+- `src/core/docs/openapi.ts`, `openapi.json` — User, CreateUserRequest, UpdateUserRequest
+
+### Why
+Team dropdown on the Add / Edit User form. Teams are read from the existing `GET /api/master-data/teams/options`; no new team endpoints.
+
+### Cross-repo impact
+- database: needs the new `usp_user_create` / `usp_user_update` signatures deployed first.
+
+### New env vars / dependencies / commands for the user
+- None
+
+### Still to do / known issues
+- No new unit tests (users module has none); typecheck + 183 tests pass.
+
 ## 2026-11-23 — Microsoft Entra ID sign-in, server-side sessions, 30-minute idle timeout (Feature: sso-entra-id)
 **Agent:** backend-agent · **Status:** Done (unit-tested; not tried against a real tenant) · **Handoffs:** none
 

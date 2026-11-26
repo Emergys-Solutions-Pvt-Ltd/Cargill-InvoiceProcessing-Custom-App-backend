@@ -22,6 +22,7 @@ export const createUserAccount = async (input: {
   authProvider: 'LOCAL' | 'AD';
   password?: string;
   assignedApps: string[];
+  teamId: string | null;
 }) =>
   createUser({
     username: input.username ?? input.email,
@@ -31,6 +32,7 @@ export const createUserAccount = async (input: {
     authProvider: input.authProvider,
     passwordHash: input.password ? await bcrypt.hash(input.password, 12) : null,
     appCodes: input.assignedApps,
+    teamId: input.teamId,
   });
 
 /** Admins cannot suspend or demote themselves. */

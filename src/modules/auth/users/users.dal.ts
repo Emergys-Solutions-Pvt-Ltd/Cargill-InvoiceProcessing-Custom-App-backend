@@ -13,6 +13,8 @@ interface UserResult {
   status: UserStatus;
   auth_provider: 'LOCAL' | 'AD';
   assigned_apps: string | null;
+  team_id?: string | null;
+  team_name?: string | null;
   password_hash?: string | null;
 }
 
@@ -25,6 +27,8 @@ const toUser = (row: UserResult): UserListItem => ({
   status: row.status,
   authProvider: row.auth_provider,
   assignedApps: row.assigned_apps ? row.assigned_apps.split(',') : [],
+  teamId: row.team_id ?? null,
+  teamName: row.team_name ?? null,
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,7 +68,7 @@ export const listUsers = async (f: UserListFilters): Promise<Paginated<UserListI
   return { data: rows.map(toUser), ...toPageMeta(rows[0], f.limit) };
 };
 
-/** Raises CA400 (unknown app code) / CA409 (email or username taken). */
+/** Raises CA400 (unknown app code / unknown or inactive team) / CA409 (email or username taken). */
 export const createUser = async (input: CreateUserInput): Promise<UserListItem> =>
   toUser(
     await callFunctionSingle<UserResult>('app_auth.usp_user_create', {
@@ -75,10 +79,11 @@ export const createUser = async (input: CreateUserInput): Promise<UserListItem> 
       p_auth_provider: input.authProvider,
       p_password_hash: input.passwordHash,
       p_app_codes: input.appCodes,
+      p_team_id: input.teamId,
     }),
   );
 
-/** Raises CA404 when the user does not exist, CA400 for an unknown app code, CA409 for a taken email. */
+/** Raises CA404 when the user does not exist, CA400 for an unknown app code or inactive team, CA409 for a taken email. */
 export const updateUser = async (id: string, input: UpdateUserInput): Promise<UserListItem> =>
   toUser(
     await callFunctionSingle<UserResult>('app_auth.usp_user_update', {
@@ -88,6 +93,8 @@ export const updateUser = async (id: string, input: UpdateUserInput): Promise<Us
       p_role: input.role ?? null,
       p_status: input.status ?? null,
       p_app_codes: input.appCodes ?? null,
+      p_team_id: input.teamId ?? null,
+      p_clear_team: input.teamId === null,
     }),
   );
 

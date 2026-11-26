@@ -5696,6 +5696,16 @@
               "GP",
               "sjo"
             ]
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The single team of the user (Settings > Configuration > Teams)"
+          },
+          "teamName": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -5761,6 +5771,13 @@
               "GP",
               "sjo"
             ]
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "default": null,
+            "description": "One active team id from GET /api/master-data/teams/options (a user belongs to at most one team)"
           }
         }
       },
@@ -5794,6 +5811,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Moves the user to this team (must be active unless unchanged); null removes the team; omit to keep it"
           }
         }
       },

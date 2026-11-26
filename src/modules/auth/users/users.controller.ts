@@ -40,6 +40,7 @@ const createSchema = z
     authProvider: z.enum(['LOCAL', 'AD']).default('AD'),
     password: z.string().min(8).max(128).optional(),
     assignedApps: z.array(z.string()).default([]),
+    teamId: z.uuid().nullable().default(null),
   })
   .refine((u) => u.authProvider === 'AD' || !!u.password, {
     message: 'password is required for LOCAL users',
@@ -53,6 +54,7 @@ const updateSchema = z
     role: roleSchema.optional(),
     status: z.enum(['Active', 'Suspended']).optional(),
     assignedApps: z.array(z.string()).optional(),
+    teamId: z.uuid().nullable().optional(),
   })
   .refine((u) => Object.keys(u).length > 0, { message: 'Nothing to update' });
 
@@ -72,7 +74,7 @@ router.post('/', async (req, res) => {
   res.status(201).json({ message: 'User created successfully', data: user });
 });
 
-/** PUT /api/users/:id - edit name / email / role / status / assigned apps */
+/** PUT /api/users/:id - edit name / email / role / status / assigned apps / team (null removes the team) */
 router.put('/:id', async (req, res) => {
   const { id } = parse(idParam, req.params);
   const { assignedApps, ...body } = parse(updateSchema, req.body);
