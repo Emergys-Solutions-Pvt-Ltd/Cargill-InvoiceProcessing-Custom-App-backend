@@ -9,7 +9,7 @@ Node >=20 (Docker uses 22). Raw `pg`, no ORM. zod validation. JWT auth. Swagger 
 ## Layout
 - `src/core/` — `config` (env, zod), `db` (pool, `callFunction`), `http` (error handler, `HttpError`, validate, pagination), `docs` (OpenAPI), `utils`, `types`
 - `src/modules/auth/` (login, JWT middleware, `users/`)
-- `src/modules/common/` — `apps`, `app-config`, `invoices`, `attachments` (+`storage/`), `lookups`, `master-data`,
+- `src/modules/common/` — `apps`, `app-config`, `invoices`, `attachments` (+`storage/`), `lookups`, `master-data`, `reports`,
   `integrations` (+`engine/` SAP OData, OnBase, sync jobs), `mailbox` (email poller; `mailboxes.*` = `/api/mailboxes` registration API)
 - `src/modules/gpp/` (`ccpp/`, `sf-fields/`), `sjo/` (`sjo-fields/`), `rospbu/`
 - `test/` — `unit/`, `integration/`, `e2e/`, `support/` (hand-written fakes)
@@ -53,7 +53,7 @@ Node >=20 (Docker uses 22). Raw `pg`, no ORM. zod validation. JWT auth. Swagger 
 Never enable `MAILBOX_POLLING_ENABLED` or `SYNC_WORKER_ENABLED`. Prefer `npm run mock:sap|mock:onbase|mock:s3`.
 
 ## Checks before "done"
-`npm run typecheck` · `npx tsc --noEmit -p scripts` · `npm test` (192 tests passing as of 2026-11-24; no network, no DB).
+`npm run typecheck` · `npx tsc --noEmit -p scripts` · `npm test` (202 tests passing as of 2026-12-08; no network, no DB).
 
 ## Known issues (don't "fix" without a task)
 README: error handler path wrong; says `app.usp_*` but functions span 5 schemas. (The attachment upload route

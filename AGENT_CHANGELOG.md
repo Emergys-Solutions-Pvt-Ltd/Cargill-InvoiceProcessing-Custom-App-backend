@@ -26,6 +26,51 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-12-08 — Report builder API (Feature: reports)
+**Agent:** backend-agent · **Status:** Done (typecheck; `npm test` 202/202; OpenAPI regenerated) · **Handoffs:** none (DB + frontend in the same change)
+
+### What changed
+- `src/modules/common/reports/*` — reports now carry `reportType` (`invoices` | `invoice-history`) and a `definition` (columns, filters, show, dateField / range / from / to, groupBy, sortBy / sortDir). New routes: `GET /fields?type=`, `POST /preview`, `PUT /:reportId`, `DELETE /:reportId`, `POST /:reportId/run` (saved definition + optional override, page / limit ≤ 200), `POST /:reportId/export` (CSV with BOM, formula-injection guard, max 20,000 rows, `X-Report-Truncated`). The old `status` filter of a report is gone from the API.
+- `test/unit/reports.test.ts` — rewritten for the new shapes.
+- `src/core/docs/openapi.ts`, `openapi.json`, `README.md` — paths and schemas (ReportKind, ReportDefinition, ReportField, ReportColumn, ReportRun).
+
+### Why
+User request: Salesforce-style report builder (types, columns, filters on any field, grouping, column chooser on details).
+
+### Cross-repo impact
+- database: calls the changed `app.usp_report_create` (new signature: `p_report_type`, `p_definition`, no `p_status_code`) and the new `usp_report_update / _delete / _field_list / _run`.
+- frontend: consumes the routes above.
+
+### New env vars / dependencies / commands for the user
+- None
+
+### Still to do / known issues
+- Needs the DB objects redeployed to Supabase (not done yet) before deploying this backend.
+
+---
+
+## 2026-12-08 — Reports API (Feature: reports)
+**Agent:** backend-agent · **Status:** Done (typecheck; `npm test` 197/197) · **Handoffs:** none (DB + frontend in the same change)
+
+### What changed
+- `src/modules/common/reports/` (new) — models, schemas (zod), dal, mapper, service, controller:
+  `GET /api/apps/{appId}/reports` (search, ownership all|mine|public, type all|recently-viewed|recently-created|subscribed, page, limit ≤ 100),
+  `POST /api/apps/{appId}/reports` (201), `GET /api/apps/{appId}/reports/{reportId}` (records the view), `PUT .../{reportId}/subscription` `{ subscribed }`.
+  Every route behind `requireAppAccess`; only public reports and the caller's own are visible (enforced in the DB).
+- `src/modules/common/apps/apps.controller.ts` — mounts the router. `src/core/docs/openapi.ts` + `openapi.json` — Reports tag, 3 paths, `Report` schema. `README.md` — 4 route rows.
+- `test/unit/reports.test.ts` (new) — 5 tests.
+
+### Why
+Reports tab of every app (frontend request): list, filters, details, subscribe.
+
+### Cross-repo impact
+- database: needs `usp_report_list|get|create|subscribe` (module `common/reports`) deployed.
+
+### Still to do / known issues
+- None
+
+---
+
 ## 2026-11-25 — User team assignment (Feature: users-team)
 **Agent:** backend-agent · **Status:** Done · **Handoffs:** none
 

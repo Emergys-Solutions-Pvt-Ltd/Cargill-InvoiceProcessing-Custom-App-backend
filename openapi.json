@@ -28,6 +28,10 @@
       "description": "Invoices grid, Create Invoice, Bulk Upload, Invoice Detail"
     },
     {
+      "name": "Reports",
+      "description": "App > Reports tab: saved reports (public ones and the user's own), report builder (fields, preview), results, export, subscriptions"
+    },
+    {
       "name": "Files",
       "description": "Signed attachment downloads (no bearer token)"
     },
@@ -1193,6 +1197,699 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          }
+        }
+      }
+    },
+    "/apps/{appId}/reports": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AppId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Reports list - the app's public reports and the user's own",
+        "description": "Newest first; type=recently-viewed is ordered by the user's last view. The two \"recently\" types cover the last 30 days. List rows have definition = null.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "name": "ownership",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "mine",
+                "public"
+              ],
+              "default": "all"
+            },
+            "description": "mine = created by the user; public = public reports (incl. the user's public ones)"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "recently-viewed",
+                "recently-created",
+                "subscribed"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PageMeta"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Report"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Report builder \"Save\" of a new report, and \"Save As\" - created by the signed-in user",
+        "description": "The definition is checked against the app's field catalog (GET .../reports/fields) -> 400 with a message. Names are unique per app (case-insensitive) -> 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "reportType",
+                  "definition"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "isPublic": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "reportType": {
+                    "$ref": "#/components/schemas/ReportKind"
+                  },
+                  "definition": {
+                    "$ref": "#/components/schemas/ReportDefinition"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Report"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/apps/{appId}/reports/fields": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AppId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Report builder Fields panel - what a report of the type can show, filter, group and sort by",
+        "description": "group: history (invoice-history only: Edit Date, Edited By, Field / Event, Old Value, New Value, Action), invoice (every app), app (this app's own invoice columns). Labels are English; the UI translates the shared ones.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "invoices",
+                "invoice-history"
+              ],
+              "default": "invoices"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReportField"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          }
+        }
+      }
+    },
+    "/apps/{appId}/reports/preview": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AppId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Report builder Preview - runs a definition that is not saved",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reportType",
+                  "definition"
+                ],
+                "properties": {
+                  "reportType": {
+                    "$ref": "#/components/schemas/ReportKind"
+                  },
+                  "definition": {
+                    "$ref": "#/components/schemas/ReportDefinition"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "default": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          }
+        }
+      }
+    },
+    "/apps/{appId}/reports/{reportId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AppId"
+        },
+        {
+          "name": "reportId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Report details (records the view for \"Recently viewed\")",
+        "description": "With its definition; the results come from POST .../{reportId}/run. 404 for a private report of another user.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Save a report (creator only; the type does not change)",
+        "description": "409 when the user is not the creator (use Save As = POST) or the name is used by another report of the app.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "definition"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "isPublic": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "definition": {
+                    "$ref": "#/components/schemas/ReportDefinition"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Report"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Delete a report (creator only; its views and subscriptions go with it)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/apps/{appId}/reports/{reportId}/run": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AppId"
+        },
+        {
+          "name": "reportId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Report results - one page (records the view)",
+        "description": "definition: options changed on the details page and not saved (Show, time frame, grouping, sort, filters, columns); each key given replaces the saved one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "definition": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ReportDefinition"
+                      }
+                    ],
+                    "description": "Partial: only the changed keys"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "default": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          }
+        }
+      }
+    },
+    "/apps/{appId}/reports/{reportId}/export": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AppId"
+        },
+        {
+          "name": "reportId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Export Details - CSV of the whole result (up to 20,000 rows)",
+        "description": "UTF-8 with BOM, header = column labels (the group field first when grouped). Header X-Report-Truncated: true when rows were left out.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "definition": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ReportDefinition"
+                      }
+                    ],
+                    "description": "Partial: unsaved option changes"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "CSV file",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          }
+        }
+      }
+    },
+    "/apps/{appId}/reports/{reportId}/subscription": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AppId"
+        },
+        {
+          "name": "reportId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Subscribe to / unsubscribe from a report (idempotent)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "subscribed"
+                ],
+                "properties": {
+                  "subscribed": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Report"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
             "$ref": "#/components/responses/Error401"
@@ -5939,6 +6636,321 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "ownership": {
+            "type": "string",
+            "enum": [
+              "mine",
+              "public"
+            ],
+            "description": "mine = created by the signed-in user"
+          },
+          "isPublic": {
+            "type": "boolean"
+          },
+          "isOwner": {
+            "type": "boolean",
+            "description": "The signed-in user created it: may Save / Delete"
+          },
+          "reportType": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "definition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportDefinition"
+              }
+            ],
+            "nullable": true,
+            "description": "Details only (null in list rows)"
+          },
+          "createdBy": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Details only"
+          },
+          "isSubscribed": {
+            "type": "boolean"
+          },
+          "lastViewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The signed-in user's last view"
+          }
+        }
+      },
+      "ReportKind": {
+        "type": "string",
+        "enum": [
+          "invoices",
+          "invoice-history"
+        ],
+        "description": "invoices = one row per invoice; invoice-history = one row per field change of an invoice (audit history)"
+      },
+      "ReportDefinition": {
+        "type": "object",
+        "required": [
+          "columns"
+        ],
+        "description": "Field keys come from GET /apps/{appId}/reports/fields; the database checks them, the operators and the values (400).",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "invoice_code",
+              "status",
+              "vendor_name"
+            ]
+          },
+          "filters": {
+            "type": "array",
+            "maxItems": 30,
+            "description": "All must match (AND)",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "operator"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string",
+                  "enum": [
+                    "equals",
+                    "not-equals",
+                    "contains",
+                    "not-contains",
+                    "starts-with",
+                    "less-than",
+                    "greater-than",
+                    "less-or-equal",
+                    "greater-or-equal",
+                    "is-empty",
+                    "is-not-empty"
+                  ],
+                  "description": "text: equals..starts-with; number / date / datetime (by day): equals, not-equals, less / greater; boolean: equals, not-equals; any: is-empty, is-not-empty"
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "description": "Several values separated by commas = any of them (equals / contains / starts-with). Dates YYYY-MM-DD, booleans true / false."
+                }
+              }
+            }
+          },
+          "show": {
+            "type": "string",
+            "enum": [
+              "all",
+              "mine"
+            ],
+            "default": "all",
+            "description": "mine = assigned to the user (invoice-history: changed by the user)"
+          },
+          "dateField": {
+            "type": "string",
+            "nullable": true,
+            "description": "A date / datetime field of the time frame"
+          },
+          "range": {
+            "type": "string",
+            "default": "all-time",
+            "enum": [
+              "all-time",
+              "today",
+              "yesterday",
+              "this-week",
+              "last-week",
+              "this-month",
+              "last-month",
+              "this-quarter",
+              "last-quarter",
+              "this-year",
+              "last-year",
+              "last-7-days",
+              "last-30-days",
+              "last-60-days",
+              "last-90-days",
+              "last-120-days",
+              "custom"
+            ],
+            "description": "Relative ranges are resolved on each run (database date, UTC); custom uses from / to"
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "groupBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "\"Summarize information by\": one field"
+          },
+          "sortBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Default: the time frame date field (newest first), else the first column"
+          },
+          "sortDir": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "asc"
+          }
+        }
+      },
+      "ReportField": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "vendor_name"
+          },
+          "label": {
+            "type": "string",
+            "example": "Vendor Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "datetime",
+              "boolean"
+            ]
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "history",
+              "invoice",
+              "app"
+            ]
+          }
+        }
+      },
+      "ReportColumn": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "datetime",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "ReportRun": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportColumn"
+            }
+          },
+          "groupBy": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportColumn"
+              }
+            ],
+            "nullable": true
+          },
+          "groups": {
+            "type": "array",
+            "nullable": true,
+            "description": "Counts of the whole result per group value, in order (at most 1000)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {},
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "data": {
+            "type": "array",
+            "description": "Rows keyed by field key (dates YYYY-MM-DD, timestamps ISO 8601, numbers as numbers); the group field is included when grouped",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "totalItems": {
+            "type": "integer"
+          },
+          "totalPages": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
           }
         }
       },

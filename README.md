@@ -211,6 +211,16 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | PUT | `/apps/:appId/config/settings` | Admin Config "Save Changes" | `{ enableNotifications, maxInvoicesLimit }` |
 | POST | `/apps/:appId/config/members` | Add Member | `{ name, email, alias?, team }` |
 | DELETE | `/apps/:appId/config/members` | Remove Selected | `{ ids: [] }` |
+| GET | `/apps/:appId/reports` | Reports list (public + own) | `search`, `ownership` (all\|mine\|public), `type` (all\|recently-viewed\|recently-created\|subscribed), `page`, `limit` → paged reports |
+| POST | `/apps/:appId/reports` | Builder Save (new) / Save As | `{ name, description?, isPublic?, reportType (invoices\|invoice-history), definition }` |
+| GET | `/apps/:appId/reports/fields` | Builder Fields panel | `type` → `{ data: [{ key, label, type, group }] }` |
+| POST | `/apps/:appId/reports/preview` | Builder Preview (unsaved) | `{ reportType, definition, page?, limit? }` → run |
+| GET | `/apps/:appId/reports/:reportId` | Report details (records the view) | report |
+| PUT | `/apps/:appId/reports/:reportId` | Save (creator only) | `{ name, description?, isPublic?, definition }` |
+| DELETE | `/apps/:appId/reports/:reportId` | Delete (creator only) | |
+| POST | `/apps/:appId/reports/:reportId/run` | Results, one page | `{ definition? (unsaved changes), page?, limit? }` → `{ columns, groupBy, groups, data, totalItems, ... }` |
+| POST | `/apps/:appId/reports/:reportId/export` | Export Details | `{ definition? }` → CSV (≤ 20,000 rows) |
+| PUT | `/apps/:appId/reports/:reportId/subscription` | Subscribe / Unsubscribe | `{ subscribed }` |
 | GET | `/users` | Settings / UAM (admin) | `search`, `appFilter`, `roleFilter`, `page`, `limit` |
 | GET | `/users/:id` | Settings | |
 | POST | `/users` | Add User modal | `{ name, email, role, assignedApps, authProvider?, password? }` (AD users by default) |
