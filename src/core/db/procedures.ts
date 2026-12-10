@@ -3,20 +3,23 @@ import { pool } from './pool.js';
 /**
  * Thin wrapper around the usp_* PostgreSQL functions (see database/postgres/<module>/procedures).
  * name: 'usp_x' (schema app, the common module) or '<schema>.usp_x' for a module schema
- * (app_auth, gpp, sjo, rospbu). Arguments are passed with named notation (p_name => $n) so their order
+ * (app_auth, gpp, sjo, rospbu; LATAM_V2 = Reports tab and invoice list views, an upper-case schema the SQL quotes:
+ * "LATAM_V2".usp_x). Arguments are passed with named notation (p_name => $n) so their order
  * does not matter. Each row has the shape of a udt_*_result type, with snake_case column names.
  */
-const FUNCTION_NAME = /^(?:(app|app_auth|gpp|sjo|rospbu)\.)?usp_[a-z_]+$/;
+const FUNCTION_NAME = /^(?:(app|app_auth|gpp|sjo|rospbu|LATAM_V2)\.)?usp_[a-z_]+$/;
 const ARG_NAME = /^p_[a-z0-9_]+$/;
 
-/** Validated `SELECT * FROM <schema>.usp_x(p_a => $1, ...)` and its values. */
-const functionCall = (name: string, args: Record<string, unknown>) => {
+/** Validated `SELECT * FROM <schema>.usp_x(p_a => $1, ...)` and its values (exported for the unit tests). */
+export const functionCall = (name: string, args: Record<string, unknown>) => {
   if (!FUNCTION_NAME.test(name)) throw new Error(`Invalid function name: ${name}`);
   const keys = Object.keys(args);
   for (const key of keys) if (!ARG_NAME.test(key)) throw new Error(`Invalid argument name: ${key}`);
 
   const argList = keys.map((key, i) => `${key} => $${i + 1}`).join(', ');
-  const qualified = name.includes('.') ? name : `app.${name}`;
+  const [schema, fn] = name.includes('.') ? name.split('.') : ['app', name];
+  // whitelisted names only (above); an upper-case schema must be quoted or PostgreSQL folds it to lower case
+  const qualified = schema === schema.toLowerCase() ? `${schema}.${fn}` : `"${schema}".${fn}`;
   return { sql: `SELECT * FROM ${qualified}(${argList})`, values: keys.map((k) => args[k]) };
 };
 

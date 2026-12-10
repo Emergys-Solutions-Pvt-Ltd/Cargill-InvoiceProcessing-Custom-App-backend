@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { paginationQuery } from '../../../core/http/pagination.js';
 import { FILTER_OPERATORS, REPORT_KINDS, REPORT_OWNERSHIPS, REPORT_TYPES, TIME_RANGES } from './reports.models.js';
 
-const lowerEnum = <T extends readonly [string, ...string[]]>(values: T) =>
+export const lowerEnum = <T extends readonly [string, ...string[]]>(values: T) =>
   z.preprocess((v) => (typeof v === 'string' ? v.trim().toLowerCase() : v), z.enum(values));
 
 /** GET /reports?search=&ownership=all|mine|public&type=all|recently-viewed|recently-created|subscribed&page=&limit= */
@@ -19,15 +19,15 @@ export const reportIdParam = z.object({ reportId: z.uuid() });
 /** GET /reports/fields?type=invoices|invoice-history */
 export const fieldListQuery = z.object({ type: lowerEnum(REPORT_KINDS).default('invoices') });
 
-const fieldKey = z.string().trim().min(1).max(63);
-const isoDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+export const fieldKey = z.string().trim().min(1).max(63);
+export const isoDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
 
 /**
- * A report definition (app.reports.definition). Shape and limits only: the database checks the field keys
+ * A report definition ("LATAM_V2".reports.definition). Shape and limits only: the database checks the field keys
  * against the app's catalog, operators against field types, and values (CA400).
  */
-const columnList = z.array(fieldKey).min(1).max(100);
-const filterList = z.array(z.object({
+export const columnList = z.array(fieldKey).min(1).max(100);
+export const filterList = z.array(z.object({
   field: fieldKey,
   operator: lowerEnum(FILTER_OPERATORS),
   value: z.string().max(2000).default(''),

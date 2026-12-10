@@ -10,7 +10,7 @@ export type ReportType = (typeof REPORT_TYPES)[number];
 export const REPORT_KINDS = ['invoices', 'invoice-history'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
-/** Filter operators (app.ufn_report_condition checks which ones fit the field's type). */
+/** Filter operators ("LATAM_V2".ufn_report_condition checks which ones fit the field's type). */
 export const FILTER_OPERATORS = [
   'equals', 'not-equals', 'contains', 'not-contains', 'starts-with',
   'less-than', 'greater-than', 'less-or-equal', 'greater-or-equal', 'is-empty', 'is-not-empty',
@@ -36,7 +36,7 @@ export interface ReportFilter {
   value: string;
 }
 
-/** What a report shows (stored as app.reports.definition; field keys come from the field catalog). */
+/** What a report shows (stored as "LATAM_V2".reports.definition; field keys come from the field catalog). */
 export interface ReportDefinition {
   columns: string[];
   filters: ReportFilter[];
@@ -50,7 +50,7 @@ export interface ReportDefinition {
   sortDir: 'asc' | 'desc';
 }
 
-/** One report as the requesting user sees it (app.udt_report_result / udt_report_list_result). */
+/** One report as the requesting user sees it ("LATAM_V2".udt_report_result / udt_report_list_result). */
 export interface Report {
   id: string;
   name: string;
@@ -77,7 +77,7 @@ export interface NewReport {
 
 export type ReportChanges = Omit<NewReport, 'reportType'>;
 
-/** A field of the builder's Fields panel (app.udt_report_field_result). */
+/** A field of the builder's Fields panel ("LATAM_V2".udt_report_field_result). */
 export interface ReportField {
   key: string;
   label: string;
@@ -91,7 +91,7 @@ export interface ReportColumn {
   type: ReportField['type'];
 }
 
-/** One page of results (app.udt_report_run_result). */
+/** One page of results ("LATAM_V2".udt_report_run_result). */
 export interface ReportRun {
   columns: ReportColumn[];
   groupBy: ReportColumn | null;

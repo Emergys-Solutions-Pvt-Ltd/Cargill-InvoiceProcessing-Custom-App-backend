@@ -49,6 +49,7 @@ export const openApiDocument = {
     { name: 'Auth', description: 'Login screen' },
     { name: 'Apps', description: 'Dashboard / menu' },
     { name: 'Invoices', description: 'Invoices grid, Create Invoice, Bulk Upload, Invoice Detail' },
+    { name: 'Invoice views', description: 'App > Invoices "View" filter: saved column + filter sets of the invoice list (built-in "All Invoices", the user\'s own, public ones), and the list itself' },
     { name: 'Reports', description: 'App > Reports tab: saved reports (public ones and the user\'s own), report builder (fields, preview), results, export, subscriptions' },
     { name: 'Files', description: 'Signed attachment downloads (no bearer token)' },
     { name: 'App Config', description: 'Admin Configuration screen (admin only)' },
@@ -121,6 +122,25 @@ export const openApiDocument = {
       get: {
         tags: ['Auth'], summary: 'Current user (also counts as activity for the inactivity timeout)',
         responses: { 200: json(ref('CurrentUser')), ...errors(401) },
+      },
+    },
+    '/auth/me/preferences': {
+      get: {
+        tags: ['Auth'], summary: 'The signed-in user\'s UI preferences (language, last invoice list view per app module)',
+        responses: { 200: json(ref('UserPreferences')), ...errors(401, 404) },
+      },
+      put: {
+        tags: ['Auth'], summary: 'Change some UI preferences: only the keys sent change',
+        description: 'defaultViews merges per app module slug (the {appId} of the URLs); a null view id forgets that module\'s view (the list opens "All Invoices"). '
+          + 'Unknown keys, other languages, unknown app modules and view ids that are not uuids -> 400.',
+        requestBody: body({
+          type: 'object', additionalProperties: false,
+          properties: {
+            language: { type: 'string', enum: ['en', 'es'] },
+            defaultViews: { type: 'object', additionalProperties: { type: 'string', format: 'uuid', nullable: true }, example: { GP: '0b8c1d2e-3f40-4a5b-9c6d-7e8f90123456', sjo: null } },
+          },
+        }),
+        responses: { 200: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('UserPreferences') } }), ...errors(400, 401, 404) },
       },
     },
     '/apps': {
@@ -319,6 +339,57 @@ export const openApiDocument = {
           },
         }),
         responses: { 201: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('Report') } }, 'Created'), ...errors(400, 401, 403, 404, 409) },
+      },
+    },
+    '/apps/{appId}/invoice-views': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Invoice views'], summary: 'Options of the invoice list "View" filter',
+        description: 'The built-in "All Invoices" first (id null, the app\'s usual columns, no filters), then the caller\'s own views, then the app\'s public views of other users (by name).',
+        responses: { 200: json({ type: 'object', properties: { data: { type: 'array', items: ref('InvoiceView') } } }), ...errors(401, 403, 404) },
+      },
+      post: {
+        tags: ['Invoice views'], summary: 'New View',
+        description: 'Fields come from GET /apps/{appId}/reports/fields?type=invoices. invoice_code is put first among the columns. '
+          + 'Blank / long name or invalid definition -> 400; the caller already has a view with that name in the app -> 409.',
+        requestBody: body(ref('InvoiceViewInput')),
+        responses: { 201: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('InvoiceView') } }, 'Created'), ...errors(400, 401, 403, 404, 409) },
+      },
+    },
+    '/apps/{appId}/invoice-views/run': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      post: {
+        tags: ['Invoice views'], summary: 'One page of the invoice list through a view',
+        description: 'viewId null = "All Invoices". search: the invoice id or a shown text column contains the text (case-insensitive). '
+          + 'sortBy / sortDir: a clicked column header (any field key), else the view\'s sort. A private view of another user -> 404. '
+          + 'columns always start with invoice_code (the row link).',
+        requestBody: body({
+          type: 'object',
+          properties: {
+            viewId: { type: 'string', format: 'uuid', nullable: true, default: null },
+            search: { type: 'string', maxLength: 200, default: '' },
+            sortBy: { type: 'string', nullable: true, default: null },
+            sortDir: { type: 'string', enum: ['asc', 'desc'], default: 'asc' },
+            page: { type: 'integer', minimum: 1, default: 1 },
+            limit: { type: 'integer', minimum: 1, maximum: 200, default: 10 },
+          },
+        }),
+        responses: { 200: json(ref('ReportRun')), ...errors(400, 401, 403, 404) },
+      },
+    },
+    '/apps/{appId}/invoice-views/{viewId}': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }, { name: 'viewId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+      put: {
+        tags: ['Invoice views'], summary: 'Edit View (creator only)',
+        requestBody: body(ref('InvoiceViewInput')),
+        responses: { 200: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('InvoiceView') } }), ...errors(400, 401, 403, 404, 409) },
+      },
+      delete: {
+        tags: ['Invoice views'], summary: 'Delete View (creator only); users who had it as their last view fall back to "All Invoices"',
+        responses: {
+          200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } } }),
+          ...errors(401, 403, 404, 409),
+        },
       },
     },
     '/apps/{appId}/reports/fields': {
@@ -1162,6 +1233,47 @@ export const openApiDocument = {
           groupBy: { type: 'string', nullable: true, description: '"Summarize information by": one field' },
           sortBy: { type: 'string', nullable: true, description: 'Default: the time frame date field (newest first), else the first column' },
           sortDir: { type: 'string', enum: ['asc', 'desc'], default: 'asc' },
+        },
+      },
+      InvoiceViewDefinition: {
+        type: 'object', required: ['columns'],
+        description: 'A ReportDefinition of type invoices without groupBy (ignored). Field keys from GET /apps/{appId}/reports/fields?type=invoices.',
+        properties: {
+          columns: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string' }, example: ['invoice_code', 'status', 'vendor_name'] },
+          filters: { type: 'array', maxItems: 30, items: { type: 'object' }, description: 'As ReportDefinition.filters; all must match' },
+          show: { type: 'string', enum: ['all', 'mine'], default: 'all', description: 'mine = invoices assigned to the caller' },
+          dateField: { type: 'string', nullable: true }, range: { type: 'string', default: 'all-time' },
+          from: { type: 'string', format: 'date', nullable: true }, to: { type: 'string', format: 'date', nullable: true },
+          sortBy: { type: 'string', nullable: true }, sortDir: { type: 'string', enum: ['asc', 'desc'], default: 'asc' },
+        },
+      },
+      InvoiceViewInput: {
+        type: 'object', required: ['name', 'definition'],
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 100 },
+          isPublic: { type: 'boolean', default: false },
+          definition: ref('InvoiceViewDefinition'),
+        },
+      },
+      InvoiceView: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid', nullable: true, description: 'null = built-in "All Invoices"' },
+          name: { type: 'string' },
+          isBuiltIn: { type: 'boolean' },
+          isPublic: { type: 'boolean' },
+          isOwner: { type: 'boolean', description: 'Created by the caller (may edit / delete it)' },
+          definition: ref('InvoiceViewDefinition'),
+          createdBy: { type: 'object', nullable: true, properties: { id: { type: 'string', format: 'uuid' }, name: { type: 'string' } } },
+          createdAt: { type: 'string', format: 'date-time', nullable: true },
+          updatedAt: { type: 'string', format: 'date-time', nullable: true },
+        },
+      },
+      UserPreferences: {
+        type: 'object',
+        properties: {
+          language: { type: 'string', enum: ['en', 'es'] },
+          defaultViews: { type: 'object', additionalProperties: { type: 'string', format: 'uuid' }, description: 'Last invoice list view per app module slug (missing = "All Invoices")' },
         },
       },
       ReportField: {

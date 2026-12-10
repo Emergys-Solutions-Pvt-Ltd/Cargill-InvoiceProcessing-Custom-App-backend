@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { parse } from '../../core/http/validate.js';
 import { authenticate } from './auth.middleware.js';
 import { authOptions, currentUserProfile, login, logout, ssoLogin } from './auth.service.js';
+import { getUserPreferences, updateUserPreferences } from './users/users.dal.js';
 
 // REST controller - mounted at /api/auth
 const router = Router();
@@ -12,6 +13,14 @@ const loginSchema = z.object({
   password: z.string().min(1),
   isAD: z.boolean().optional().default(false),
 });
+
+/** PUT /me/preferences: only the keys sent change; a null view forgets that app module's view ("All Invoices"). */
+export const preferencesSchema = z.object({
+  language: z.enum(['en', 'es']).optional(),
+  defaultViews: z.record(z.string().trim().min(1).max(100), z.uuid().nullable())
+    .refine((views) => Object.keys(views).length <= 20, 'At most 20 app modules')
+    .optional(),
+}).strict();
 
 const ssoSchema = z.object({
   /** Entra ID access token for this API (MSAL acquireToken with the API scope). */
@@ -44,6 +53,17 @@ router.post('/logout', authenticate, (req, res) => {
 /** GET /api/auth/me -> current user, lets the UI refresh permissions without re-login (also keeps the session alive). */
 router.get('/me', authenticate, (req, res) => {
   res.json(currentUserProfile(req.user!));
+});
+
+/** GET /api/auth/me/preferences -> the signed-in user's UI preferences { language?, defaultViews? }. */
+router.get('/me/preferences', authenticate, async (req, res) => {
+  res.json(await getUserPreferences(req.user!.id));
+});
+
+/** PUT /api/auth/me/preferences  { language?, defaultViews?: { <app code>: viewId | null } } -> every preference after the change. */
+router.put('/me/preferences', authenticate, async (req, res) => {
+  const preferences = await updateUserPreferences(req.user!.id, parse(preferencesSchema, req.body));
+  res.json({ message: 'Preferences saved', data: preferences });
 });
 
 export default router;

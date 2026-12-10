@@ -187,6 +187,8 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | POST | `/auth/sso` | Microsoft sign-in | `{ accessToken }` (Entra ID token from MSAL) → user + `token`; see "Microsoft Entra ID sign-in" |
 | POST | `/auth/logout` | Sign out | Ends the session: the token is rejected from now on |
 | GET | `/auth/me` | – | Current user (counts as activity for the idle timeout) |
+| GET | `/auth/me/preferences` | – | UI preferences `{ language?, defaultViews?: { <appId>: viewId } }` |
+| PUT | `/auth/me/preferences` | `{ language?, defaultViews? }` | Change some preferences (a null view forgets it) |
 | GET | `/apps` | Dashboard / menu | Apps the user may open |
 | GET | `/app-modules` | "Target application" dropdowns (admin) | Active modules of active applications: `[{ slug, name, applicationCode }]` |
 | GET | `/apps/:appId/invoices` | Invoices | `search`, `status` (`ALL`/Pending/…), `page`, `limit` |
@@ -211,6 +213,11 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | PUT | `/apps/:appId/config/settings` | Admin Config "Save Changes" | `{ enableNotifications, maxInvoicesLimit }` |
 | POST | `/apps/:appId/config/members` | Add Member | `{ name, email, alias?, team }` |
 | DELETE | `/apps/:appId/config/members` | Remove Selected | `{ ids: [] }` |
+| GET | `/apps/:appId/invoice-views` | Invoice list View filter options | → `{ data: [view] }` (built-in "All Invoices" first, id null; own; public) |
+| POST | `/apps/:appId/invoice-views` | New View | `{ name, isPublic?, definition (columns, filters, show, time frame, sort) }` |
+| PUT | `/apps/:appId/invoice-views/:viewId` | Edit View (creator only) | same body |
+| DELETE | `/apps/:appId/invoice-views/:viewId` | Delete View (creator only) | |
+| POST | `/apps/:appId/invoice-views/run` | Invoice list page through a view | `{ viewId?, search?, sortBy?, sortDir?, page?, limit? }` → run (`columns`, `data`, paging) |
 | GET | `/apps/:appId/reports` | Reports list (public + own) | `search`, `ownership` (all\|mine\|public), `type` (all\|recently-viewed\|recently-created\|subscribed), `page`, `limit` → paged reports |
 | POST | `/apps/:appId/reports` | Builder Save (new) / Save As | `{ name, description?, isPublic?, reportType (invoices\|invoice-history), definition }` |
 | GET | `/apps/:appId/reports/fields` | Builder Fields panel | `type` → `{ data: [{ key, label, type, group }] }` |

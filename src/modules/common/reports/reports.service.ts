@@ -6,7 +6,7 @@ import type { NewReport, ReportChanges, ReportDefinition, ReportFilters, ReportK
 
 // ---- Business rules of the app Reports tab and report builder ----
 // Visibility and ownership (in the database functions): a user sees the public reports of the app module and
-// their own; only the creator changes or deletes a report. Definitions are checked by app.ufn_report_build.
+// their own; only the creator changes or deletes a report. Definitions are checked by "LATAM_V2".ufn_report_build.
 
 /** Rows in one Export Details file (pages of EXPORT_PAGE_SIZE). */
 export const EXPORT_MAX_ROWS = 20_000;

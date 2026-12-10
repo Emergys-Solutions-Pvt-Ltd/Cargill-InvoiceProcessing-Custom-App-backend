@@ -1,7 +1,7 @@
 import { callFunction, callFunctionSingle, toPageMeta, type PageColumns } from '../../../core/db/procedures.js';
 import type { AuthUser, Role } from '../auth.models.js';
 import type { Paginated } from '../../../core/http/pagination.js';
-import { type UserStatus, type UserListItem, type LoginUserRecord, type UserListFilters, type CreateUserInput, type UpdateUserInput } from './users.models.js';
+import { type UserStatus, type UserListItem, type LoginUserRecord, type UserListFilters, type CreateUserInput, type UpdateUserInput, type UserPreferences, type UserPreferencesChanges } from './users.models.js';
 
 // app_auth.udt_user_result (+ password_hash for udt_user_login_result, + paging for udt_user_list_result)
 interface UserResult {
@@ -102,3 +102,15 @@ export const updateUser = async (id: string, input: UpdateUserInput): Promise<Us
 export const deleteUser = async (id: string, deletedBy: string): Promise<void> => {
   await callFunctionSingle('app_auth.usp_user_delete', { p_user_id: id, p_deleted_by: deletedBy });
 };
+
+/** The signed-in user's UI preferences. Raises CA404 when the user does not exist. */
+export const getUserPreferences = async (userId: string): Promise<UserPreferences> =>
+  (await callFunctionSingle<{ preferences: UserPreferences | null }>('app_auth.usp_user_preferences_get', { p_user_id: userId }))
+    .preferences ?? {};
+
+/** Changes the keys sent; returns every preference. Raises CA400 (unknown key / app module, bad language or view id), CA404. */
+export const updateUserPreferences = async (userId: string, changes: UserPreferencesChanges): Promise<UserPreferences> =>
+  (await callFunctionSingle<{ preferences: UserPreferences | null }>('app_auth.usp_user_preferences_update', {
+    p_user_id: userId,
+    p_changes: JSON.stringify(changes),
+  })).preferences ?? {};

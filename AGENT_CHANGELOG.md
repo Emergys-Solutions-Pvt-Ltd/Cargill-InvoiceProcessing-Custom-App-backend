@@ -26,6 +26,50 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-12-10 — Report and view functions called in schema "LATAM_V2" (Feature: invoice-views)
+**Agent:** backend-agent · **Status:** Done · **Handoffs:** None
+
+### What changed
+- `src/core/db/procedures.ts` (protected; change approved by the user) — the whitelist accepts `LATAM_V2.usp_*`; `functionCall` quotes an upper-case schema (`"LATAM_V2".usp_x`) and is exported for tests.
+- `src/modules/common/reports/*`, `src/modules/common/invoice-views/*` — calls `LATAM_V2.usp_report_*` / `LATAM_V2.usp_invoice_view_*`; comments name the new schema.
+- `test/unit/procedures.test.ts` — new (default schema, quoting, rejected names); 212 tests pass.
+
+### Why
+User request: "shift all tables of reports and view to LATAM_v2 on supabase". Decisions: the existing upper-case schema "LATAM_V2" on Supabase (not a new lower-case one); tables, types and functions all move; existing rows move and nothing is left in app.
+
+### Cross-repo impact
+- database: the functions moved to "LATAM_V2" (applied to Supabase DEV 2026-12-10). Deploy this backend together with that change.
+
+### New env vars / dependencies / commands for the user
+- None
+
+### Still to do / known issues
+- None
+
+## 2026-12-10 — Invoice list views + user preferences API (Feature: invoice-views)
+**Agent:** backend-agent · **Status:** Done · **Handoffs:** None
+
+### What changed
+- `src/modules/common/invoice-views/*` — new module (models, schemas, dal, service, mapper, controller): `GET/POST /api/apps/:appId/invoice-views`, `PUT/DELETE .../:viewId` (creator only), `POST .../run` `{ viewId?, search?, sortBy?, sortDir?, page?, limit≤200 }` → the report run DTO.
+- `src/modules/common/apps/apps.controller.ts` — mounts it with `requireAppAccess`.
+- `src/modules/common/reports/reports.dal.ts` / `reports.schemas.ts` — `toReportRun` and the definition schema parts exported for reuse.
+- `src/modules/auth/auth.controller.ts` — `GET` / `PUT /api/auth/me/preferences` (`preferencesSchema`, strict: language en|es, defaultViews { appId: uuid|null }); `users/users.dal.ts` + `users.models.ts` — get / update.
+- `src/core/docs/openapi.ts`, `openapi.json`, `README.md` — new routes and schemas.
+- `test/unit/invoice-views.test.ts` — new (mapper, view / run / preferences validation); 209 tests pass.
+
+### Why
+User request: "On Invoice List page, 1. instead of Status filter, add View filter where user can create own view based on own preferences. 2. View contains columns selection and filter conditions 3. User table should have column default_view storing last selected view, along with preferred_language storing language selected for localization". The user chose one preferences JSON column in the users table (instead of two columns), private or public views, and all three apps.
+
+### Cross-repo impact
+- database: needs the new invoice view and preference functions deployed.
+- frontend: the invoice list uses these routes.
+
+### New env vars / dependencies / commands for the user
+- None
+
+### Still to do / known issues
+- None
+
 ## 2026-12-08 — Report builder API (Feature: reports)
 **Agent:** backend-agent · **Status:** Done (typecheck; `npm test` 202/202; OpenAPI regenerated) · **Handoffs:** none (DB + frontend in the same change)
 
