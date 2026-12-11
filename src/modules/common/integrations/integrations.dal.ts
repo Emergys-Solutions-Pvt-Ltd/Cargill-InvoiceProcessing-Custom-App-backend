@@ -29,7 +29,7 @@ export const saveIntegration = async (w: IntegrationWrite, userId: string): Prom
     invoice_code_template: p.invoiceCodeTemplate,
     field_mapping: p.fieldMapping,
     cancellation_rule: p.cancellationRule,
-    default_status: p.defaultStatus,
+    default_status: p.defaultStatus ?? null,
     initial_from: p.initialFrom?.toISOString() ?? null,
     sort_order: p.sortOrder,
   }));

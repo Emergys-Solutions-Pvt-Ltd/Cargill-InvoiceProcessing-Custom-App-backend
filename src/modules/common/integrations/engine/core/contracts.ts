@@ -145,7 +145,7 @@ export interface ProviderTemplate {
     invoiceCodeTemplate: string;
     fieldMapping: FieldMapping;
     cancellationRule: CancellationRule | null;
-    defaultStatus: string;
+    defaultStatus?: string;
   };
 }
 

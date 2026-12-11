@@ -4,8 +4,6 @@ import { parseDateTime } from '../../../core/utils/format.js';
 
 // ---- Request validation for the common invoice endpoints (and helpers app modules reuse) ----
 
-// Status codes live in app.statuses; usp_invoice_create_batch validates them case-insensitively
-const statusSchema = z.string().trim().min(1).max(20);
 
 const dateString = z.string().transform((value, ctx) => {
   const date = parseDateTime(value);
@@ -38,11 +36,13 @@ export const createInvoiceCommonFields = {
   countryStation: z.string().trim().max(160).optional().nullable(),
   invoice1a: z.string().trim().max(30).optional().nullable(),
   invoice2a: z.string().trim().max(30).optional().nullable(),
-  status: statusSchema.default('Pending'),
+  // Never taken from the client and never sent to the database: a new invoice starts in the app's initial workflow state
+  // (the create function picks it); every later move is an engine transition
+  status: z.unknown().optional().transform((): null => null),
   receptionDate: dateString.optional(),
   emailReceptionDate: dateString.optional().nullable(),
-  /** "Assign To" */
-  assignedUserId: z.preprocess(blankToNull, z.uuid().nullable().optional()).transform((v) => v ?? null),
+  /** Ignored: assigning is checked by the database (who may assign); use PUT /invoices/:invoiceId/assignees/:roleCode after create */
+  assignedUserId: z.unknown().optional().transform((): null => null),
 };
 
 /** Default Create Invoice / Bulk Upload input (GPP, ROSPBU): vendor, CUIT and amount are required. */
@@ -62,10 +62,10 @@ export interface CreateInvoiceInput {
   countryStation?: string | null;
   invoice1a?: string | null;
   invoice2a?: string | null;
-  status: string;
+  status: null;
   receptionDate?: Date;
   emailReceptionDate?: Date | null;
-  assignedUserId: string | null;
+  assignedUserId: null;
 }
 
 export const MAX_BULK_INVOICES = 500;
@@ -82,8 +82,6 @@ export const invoiceListQuery = z.object({
 
 export const invoiceCodeParam = z.object({ invoiceId: z.string().trim().min(1).max(60) });
 
-export const invoiceStatusBody = z.object({ status: z.string().trim().min(1).max(20) });
-
 const nullableId = z.uuid().nullable().optional().transform((v) => v ?? null);
 
 /** Invoice Details "Save" (common Super User fields); app extensions add their own sections. */
@@ -93,7 +91,8 @@ export const invoiceDetailsBody = z.object({
   destinationCityId: nullableId,
   claimNumber: z.coerce.number().min(0).max(1e15).default(0),
   additionalInfo: z.string().trim().max(1000).nullable().optional().transform((v) => v || null),
-  assignedUserId: nullableId,
+  /** Not accepted here any more: assigning is PUT .../assignees/:roleCode (a workflow action). */
+  assignedUserId: z.undefined({ error: 'assignedUserId is no longer saved with the details; use PUT /invoices/:invoiceId/assignees/ASSIGNED_USER' }).optional(),
 });
 
 export const attachmentUploadQuery = z.object({

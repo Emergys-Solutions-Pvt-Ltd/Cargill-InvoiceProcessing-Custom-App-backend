@@ -10,9 +10,7 @@ import {
   insertInvoices,
   listInvoiceAudit,
   listInvoices,
-  sendToPreviousTeam,
   updateInvoiceDetails,
-  updateInvoiceStatus,
 } from './invoices.dal.js';
 import type { InvoiceDetail, InvoiceListFilters, NewInvoice } from './invoices.models.js';
 import { createInvoiceSchema, invoiceDetailsBody, MAX_BULK_INVOICES, type CreateInvoiceInput } from './invoices.schemas.js';
@@ -47,7 +45,6 @@ const toNewInvoice = (appModule: AppModule, input: CreateInvoiceInput): NewInvoi
   invoice1a: input.invoice1a ?? null,
   invoice2a: input.invoice2a ?? null,
   amount: input.amount,
-  status: input.status,
   receptionDate: input.receptionDate ?? new Date(),
   emailReceptionDate: input.emailReceptionDate ?? null,
   assignedUserId: input.assignedUserId,
@@ -59,13 +56,6 @@ export const createInvoices = (appModule: AppModule, inputs: CreateInvoiceInput[
   insertInvoices(appModule, inputs.map((i) => toNewInvoice(appModule, i)), userId);
 
 // ---- Invoice Details
-
-/** Status code as stored (the function matches codes case-insensitively). */
-export const changeInvoiceStatus = async (appSchema: AppSchema, invoiceCode: string, status: string, userId: string) => {
-  await updateInvoiceStatus(appSchema, invoiceCode, status, userId);
-  const updated = await getInvoiceDetail(appSchema, invoiceCode);
-  return updated?.invoice.status ?? status;
-};
 
 /** Common Super User fields plus every app's optional section (e.g. sjoFields). */
 export const invoiceDetailsSchema = () =>
@@ -82,7 +72,7 @@ export const invoiceDetailsSchema = () =>
  * saved first (their validation fails before anything is written), then the common fields.
  */
 export const saveInvoiceDetails = async (appModule: AppModule, invoiceCode: string, userId: string, body: Record<string, unknown>) => {
-  const { processId, originCityId, destinationCityId, claimNumber, additionalInfo, assignedUserId, ...sections } =
+  const { processId, originCityId, destinationCityId, claimNumber, additionalInfo, ...sections } =
     body as z.infer<typeof invoiceDetailsBody> & Record<string, unknown>;
   for (const ext of invoiceExtensions()) {
     const section = ext.detailsSection;
@@ -92,14 +82,13 @@ export const saveInvoiceDetails = async (appModule: AppModule, invoiceCode: stri
     }
     await section.save(invoiceCode, userId, sections[section.key] as never);
   }
+  // The assignee is not part of Details "Save" any more (assigning is a workflow action); the stored one is kept.
+  const { invoice } = await getAppInvoice(appModule, invoiceCode);
   await updateInvoiceDetails(appModule.appSchema, invoiceCode, userId, {
-    processId, originCityId, destinationCityId, claimNumber, additionalInfo, assignedUserId,
+    processId, originCityId, destinationCityId, claimNumber, additionalInfo, assignedUserId: invoice.assignedUserId,
   });
   return getAppInvoice(appModule, invoiceCode);
 };
-
-export const sendInvoiceToPreviousTeam = (appSchema: AppSchema, invoiceCode: string, userId: string) =>
-  sendToPreviousTeam(appSchema, invoiceCode, userId);
 
 /** Audit History tab: every create / update / delete of the invoice, newest first (recorded by a DB trigger). */
 export const getInvoiceAuditHistory = (appSchema: AppSchema, invoiceCode: string) => listInvoiceAudit(appSchema, invoiceCode);

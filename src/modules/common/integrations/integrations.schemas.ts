@@ -23,7 +23,8 @@ export const profileBody = z.object({
   invoiceCodeTemplate: z.string().trim().min(1, 'Invoice id template is required').max(200),
   fieldMapping: jsonObject.default({}),
   cancellationRule: jsonObject.nullable().default(null),
-  defaultStatus: z.string().trim().min(1).max(20).default('Pending'),
+  // Optional and ignored for GP / SJO / ROSPBU: a synced invoice starts in the application's initial workflow state
+  defaultStatus: z.string().trim().min(1).max(20).optional(),
   initialFrom: z.coerce.date().nullable().optional(),
 });
 

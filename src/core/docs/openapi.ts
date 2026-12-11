@@ -3,6 +3,7 @@
  * /api/docs/openapi.json (?download=1 for a file). Keep in sync with the *.controller.ts files.
  */
 import { integrationPaths, integrationSchemas, integrationTag } from './openapi.integrations.js';
+import { workflowPaths, workflowSchemas, workflowTags } from './openapi.workflow.js';
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const json = (schema: object, description = 'OK') => ({ description, content: { 'application/json': { schema } } });
@@ -16,7 +17,7 @@ const paged = (item: string, key = 'data') => ({
 const nullableString = { type: 'string', nullable: true };
 const money = { type: 'string', pattern: '^\\d+\\.\\d{2}$', example: '15000.00' };
 const status = {
-  type: 'string', maxLength: 20, example: 'Pending',
+  type: 'string', maxLength: 60, example: 'Pending',
   description: 'A status code from Settings > Configuration > Statuses (GET /lookups); matched case-insensitively',
 };
 const entity = {
@@ -59,6 +60,7 @@ export const openApiDocument = {
     { name: 'Mailboxes', description: 'Settings > Email Configuration > Email Registration: registered mailboxes the email poller reads (admin only)' },
     { name: 'Inbox', description: 'Application Inbox: emails received by the mailboxes of the application (every user with access to the application)' },
     integrationTag,
+    ...workflowTags,
   ],
   security: [{ bearerAuth: [] }],
   paths: {
@@ -234,11 +236,13 @@ export const openApiDocument = {
     '/apps/{appId}/invoices/{invoiceId}/status': {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
       patch: {
-        tags: ['Invoices'], summary: 'Change the workflow status',
-        requestBody: body({ type: 'object', required: ['status'], properties: { status } }),
+        tags: ['Invoices'], summary: 'DEPRECATED - change the workflow status (use POST .../transitions)', deprecated: true,
+        description: 'A shim over the workflow engine: the move is checked like any other (role, team, status, guards), so a status the user may not set is a 400. '
+          + 'Without expectedVersion the current version is quoted (no lost-update check). Answers with a Deprecation header.',
+        requestBody: body({ type: 'object', required: ['status'], properties: { status, expectedVersion: { type: 'integer', minimum: 1, description: 'rowVersion the page read (409 when stale)' } } }),
         responses: {
-          200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'string' }, status } } } }),
-          ...errors(400, 401, 403, 404),
+          200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'string' }, status, rowVersion: { type: 'integer' } } } } }),
+          ...errors(400, 401, 403, 404, 409),
         },
       },
     },
@@ -246,7 +250,7 @@ export const openApiDocument = {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
       put: {
         tags: ['Invoices'], summary: 'Save the Super User fields of the Invoice Details page',
-        description: 'Send every field; null clears a dropdown ("--None--"). The assigned user must be active and have access to the app.',
+        description: 'Send every field; null clears a dropdown ("--None--"). assignedUserId is no longer accepted here (400): assigning is PUT .../assignees/{roleCode}; the stored assignee is kept.',
         requestBody: body(ref('InvoiceDetailsInput')),
         responses: {
           200: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('InvoiceDetail') } }),
@@ -257,11 +261,11 @@ export const openApiDocument = {
     '/apps/{appId}/invoices/{invoiceId}/send-to-previous-team': {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
       post: {
-        tags: ['Invoices'], summary: 'Move the invoice back to the previous team (queue)',
-        description: 'Previous = the active team ordered just before the current one (Configuration > Teams sort order). Clears the assigned user.',
+        tags: ['Invoices'], summary: 'DEPRECATED - move the invoice back to the previous team (use POST .../transitions)', deprecated: true,
+        description: 'A shim over the workflow engine: runs the signed-in user\'s "previous team" option; 400 when the user has none (or more than one).',
         responses: {
-          200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'string' }, stage: ref('NamedRef') } } } }),
-          ...errors(401, 403, 404, 409),
+          200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'string' }, stage: ref('NamedRef'), status: { type: 'string' }, rowVersion: { type: 'integer' } } } } }),
+          ...errors(400, 401, 403, 404, 409),
         },
       },
     },
@@ -740,6 +744,7 @@ export const openApiDocument = {
       },
     },
     ...integrationPaths,
+    ...workflowPaths,
   },
   components: {
     securitySchemes: {
@@ -842,7 +847,10 @@ export const openApiDocument = {
           invoice1a: nullableString, invoice2a: nullableString,
           countryStation: { ...nullableString, example: 'ARG - Rosario Port' },
           vendorName: { ...nullableString, description: 'NULL for SJO invoices' }, cuit: { ...nullableString, example: '30-50001234-9' },
-          status, amount: money, currencyCode: { ...nullableString, example: 'USD' },
+          status,
+          rowVersion: { type: 'integer', description: 'Optimistic lock: quote it as expectedVersion when moving the invoice' },
+          workflowStage: { ...nullableString, description: 'GP Stage (a status-like value); null for SJO / ROSPBU. Not the same as `stage` (the owning team) in the detail' },
+          amount: money, currencyCode: { ...nullableString, example: 'USD' },
           pdfFileName: nullableString, pdfUrl: { ...nullableString, description: 'Signed, short-lived URL' },
           pdfAttachment: ref('PdfAttachment'),
           assignedUser: ref('NamedRef'),
@@ -1056,10 +1064,10 @@ export const openApiDocument = {
           invoice1a: { ...nullableString, example: '0001-000501' },
           invoice2a: { ...nullableString, example: '0001-000502' },
           amount: { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string' }], example: '18500.00' },
-          status: { ...status, default: 'Pending', description: 'Case-insensitive' },
+          status: { ...status, deprecated: true, description: 'Ignored and not sent to the database: a new invoice starts in the application\'s initial workflow state (GP None; SJO, ROSPBU Indexing); every later move is a workflow transition' },
           receptionDate: { type: 'string', example: '2026-10-21', description: 'YYYY-MM-DD; defaults to today' },
           emailReceptionDate: { ...nullableString, example: '2026-10-21T13:00:00.000Z', description: 'ISO 8601 with Z or an offset (the UI sends the user\'s local time in UTC); a value without a zone is taken as UTC' },
-          assignedUserId: { type: 'string', format: 'uuid', nullable: true, description: 'Assign To: active user with access to the app' },
+          assignedUserId: { type: 'string', format: 'uuid', nullable: true, deprecated: true, description: 'Ignored on create (not sent to the database; the database checks who may assign): use PUT /apps/{appId}/invoices/{invoiceId}/assignees/{roleCode} after create' },
           country: { type: 'string', description: 'SJO: code or name (Configuration > Countries)', example: 'NIC' },
           businessUnit: { type: 'string', description: 'SJO: code or name (Configuration > Business Units)', example: 'CFN' },
           erp: { type: 'string', description: 'SJO: code or name (Configuration > ERP Systems)', example: 'JDE' },
@@ -1336,7 +1344,7 @@ export const openApiDocument = {
           destinationCityId: { type: 'string', format: 'uuid', nullable: true },
           claimNumber: { type: 'number', minimum: 0, default: 0 },
           additionalInfo: { ...nullableString, maxLength: 1000 },
-          assignedUserId: { type: 'string', format: 'uuid', nullable: true },
+          assignedUserId: { description: 'No longer accepted (400): use PUT /apps/{appId}/invoices/{invoiceId}/assignees/ASSIGNED_USER', nullable: true },
           sjoFields: {
             type: 'object', description: 'SJO invoices only; omit to leave the SJO fields unchanged',
             required: ['countryId', 'businessUnitId', 'erpSystemId', 'idFiscal'],
@@ -1492,6 +1500,7 @@ export const openApiDocument = {
         },
       },
       ...integrationSchemas,
+      ...workflowSchemas,
     },
   },
 } as const;

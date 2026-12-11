@@ -49,6 +49,8 @@ interface InvoiceResult {
   invoice_subtotal: number | null;
   invoice_subtotal_with_tax: number | null;
   status: InvoiceStatus;
+  row_version: number;
+  stage: string | null;
   reception_date: DbDate;
   email_reception_date: DbDate | null;
   vendor_name: string | null;
@@ -127,6 +129,8 @@ const toInvoice = (appSchema: AppSchema, r: InvoiceResult, extensions: InvoiceEx
   invoiceSubtotal: r.invoice_subtotal,
   invoiceSubtotalWithTax: r.invoice_subtotal_with_tax,
   status: r.status,
+  rowVersion: r.row_version,
+  workflowStage: r.stage ?? null,
   receptionDate: toDate(r.reception_date)!,
   emailReceptionDate: toDate(r.email_reception_date),
   vendorName: r.vendor_name,
@@ -226,7 +230,7 @@ const udtInvoiceInput = (rows: NewInvoice[]) =>
       invoice_1a: r.invoice1a,
       invoice_2a: r.invoice2a,
       amount: r.amount,
-      status: r.status,
+      // no status key: the function starts the invoice in the application's initial workflow state
       reception_date: r.receptionDate.toISOString().slice(0, 10),
       email_reception_date: r.emailReceptionDate?.toISOString() ?? null,
       assigned_user_id: r.assignedUserId,
@@ -249,10 +253,8 @@ export const insertInvoices = async (appModule: AppModule, invoices: NewInvoice[
   return rows.map((r) => r.code);
 };
 
-/** Raises CA400 for an unknown / inactive status code, CA404 when the invoice does not exist. */
-export const updateInvoiceStatus = async (appSchema: AppSchema, code: string, status: InvoiceStatus, userId: string) => {
-  await callFunctionSingleAs(userId, `${appSchema}.usp_invoice_update_status`, { p_invoice_code: code, p_status: status });
-};
+// Status moves go through app.usp_invoice_transition (workflow module); the <app>.usp_invoice_update_status and
+// usp_invoice_send_to_previous_team functions are deprecated (no role / team checks) and must not be called.
 
 /** Invoice Details "Save". NULL clears a field. Raises CA400 (unknown / inactive reference), CA404. */
 export const updateInvoiceDetails = async (appSchema: AppSchema, code: string, userId: string, input: InvoiceDetailsInput) => {
@@ -266,14 +268,6 @@ export const updateInvoiceDetails = async (appSchema: AppSchema, code: string, u
     p_assigned_user_id: input.assignedUserId,
     p_updated_by: userId,
   });
-};
-
-/** Moves the invoice to the previous team (queue). Raises CA404, CA409 (no team / already first). */
-export const sendToPreviousTeam = async (appSchema: AppSchema, code: string, userId: string): Promise<{ id: string; name: string }> => {
-  const team = await callFunctionSingleAs<{ id: string; name: string }>(userId, `${appSchema}.usp_invoice_send_to_previous_team`, {
-    p_invoice_code: code,
-  });
-  return { id: team.id, name: team.name };
 };
 
 // ---- Audit History: <app>.usp_invoice_audit_list (result type app.udt_invoice_audit_result) ----

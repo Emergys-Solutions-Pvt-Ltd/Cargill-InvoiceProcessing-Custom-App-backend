@@ -82,7 +82,8 @@ export const cancellationRuleSchema = z
     operator: z.enum(['notEmpty', 'equals', 'notEquals', 'in', 'isTrue']),
     values: z.array(z.string().max(100)).max(50).default([]),
     setStatus: z.string().trim().min(1).max(20).default('Rejected'),
-    onlyWhenStatusIn: z.array(z.string().trim().min(1).max(20)).min(1).max(20).default(['Pending']),
+    // Empty (the default) = only invoices still in the application's starting status (the database decides which)
+    onlyWhenStatusIn: z.array(z.string().trim().min(1).max(20)).max(20).default([]),
   })
   .refine((r) => !['equals', 'notEquals', 'in'].includes(r.operator) || r.values.length > 0, {
     message: 'Enter at least one value for this operator',

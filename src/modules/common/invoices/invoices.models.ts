@@ -33,6 +33,10 @@ export interface InvoiceRow {
   invoiceSubtotal: number | null;
   invoiceSubtotalWithTax: number | null;
   status: InvoiceStatus;
+  /** Optimistic lock: a status move quotes it as expectedVersion (the engine answers 409 when it is stale). */
+  rowVersion: number;
+  /** GP Stage (a status-like value, not the owning team); NULL for SJO / ROSPBU. */
+  workflowStage: string | null;
   receptionDate: Date;
   emailReceptionDate: Date | null;
   /** NULL when the app identifies the vendor another way (SJO: ID Fiscal / A.B. Number). */
@@ -132,7 +136,6 @@ export interface NewInvoice {
   invoice1a: string | null;
   invoice2a: string | null;
   amount: number | null;
-  status: InvoiceStatus;
   receptionDate: Date;
   emailReceptionDate: Date | null;
   assignedUserId: string | null;

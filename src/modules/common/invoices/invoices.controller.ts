@@ -6,14 +6,14 @@ import { toIsoDateTime } from '../../../core/utils/format.js';
 import type { AppModule } from '../apps/apps.models.js';
 import { toAttachment } from '../attachments/attachments.mapper.js';
 import { toInvoiceAuditEvent, toInvoiceDetail } from './invoices.mapper.js';
-import { attachmentUploadQuery, invoiceCodeParam, invoiceStatusBody } from './invoices.schemas.js';
+import { legacySendToPreviousTeam, legacyChangeStatus } from '../workflow/workflow.service.js';
+import { legacyStatusBody } from '../workflow/workflow.schemas.js';
+import { attachmentUploadQuery, invoiceCodeParam } from './invoices.schemas.js';
 import {
-  changeInvoiceStatus,
   getAppInvoice,
   getInvoiceAuditHistory,
   invoiceDetailsSchema,
   saveInvoiceDetails,
-  sendInvoiceToPreviousTeam,
   uploadInvoicePdf,
 } from './invoices.service.js';
 
@@ -58,12 +58,17 @@ router.get('/:invoiceId/audit-history', async (req, res) => {
   res.json({ data: events.map(toInvoiceAuditEvent) });
 });
 
-/** PATCH /api/apps/:appId/invoices/:invoiceId/status  { status } */
+/**
+ * PATCH /api/apps/:appId/invoices/:invoiceId/status  { status, expectedVersion? }
+ * DEPRECATED - use POST .../transitions. A shim over the workflow engine: the move is checked like any other
+ * (role, team, status, guards); without expectedVersion the current version is quoted (no lost-update check).
+ */
 router.patch('/:invoiceId/status', async (req, res) => {
   const { appModule, invoice } = await loadInvoice(req, res);
-  const { status } = parse(invoiceStatusBody, req.body);
-  const stored = await changeInvoiceStatus(appModule.appSchema, invoice.invoiceCode, status, req.user!.id);
-  res.json({ message: 'Invoice status updated', data: { id: invoice.invoiceCode, status: stored } });
+  const { status, expectedVersion } = parse(legacyStatusBody, req.body);
+  const result = await legacyChangeStatus(appModule, invoice, req.user!.id, status, expectedVersion);
+  res.set('Deprecation', 'true');
+  res.json({ message: 'Invoice status updated', data: { id: invoice.invoiceCode, status: result.status, rowVersion: result.rowVersion } });
 });
 
 /** PUT /api/apps/:appId/invoices/:invoiceId/details - Invoice Details "Save" (Super User fields + the app's section, e.g. sjoFields) */
@@ -74,11 +79,15 @@ router.put('/:invoiceId/details', async (req, res) => {
   res.json({ message: 'Invoice details saved', data: toInvoiceDetail(updated) });
 });
 
-/** POST /api/apps/:appId/invoices/:invoiceId/send-to-previous-team - move back one team (queue) */
+/**
+ * POST /api/apps/:appId/invoices/:invoiceId/send-to-previous-team - DEPRECATED, use POST .../transitions.
+ * A shim over the workflow engine: runs the user's "previous team" option, or answers 400 when there is none.
+ */
 router.post('/:invoiceId/send-to-previous-team', async (req, res) => {
   const { appModule, invoice } = await loadInvoice(req, res);
-  const team = await sendInvoiceToPreviousTeam(appModule.appSchema, invoice.invoiceCode, req.user!.id);
-  res.json({ message: `Invoice sent back to ${team.name}`, data: { id: invoice.invoiceCode, stage: team } });
+  const { result, team } = await legacySendToPreviousTeam(appModule, invoice, req.user!.id);
+  res.set('Deprecation', 'true');
+  res.json({ message: `Invoice sent back to ${team?.name ?? 'the previous team'}`, data: { id: invoice.invoiceCode, stage: team, status: result.status, rowVersion: result.rowVersion } });
 });
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;

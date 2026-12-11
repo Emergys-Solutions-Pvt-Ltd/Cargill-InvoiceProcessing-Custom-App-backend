@@ -386,7 +386,7 @@ export class IntegrationService {
           invoiceCodeTemplate: p.invoiceCodeTemplate,
           fieldMapping: p.fieldMapping,
           cancellationRule: p.cancellationRule,
-          defaultStatus: p.defaultStatus,
+          defaultStatus: p.defaultStatus ?? '',
           initialFrom: p.initialFrom,
           watermark: stored?.watermark ?? null,
           watermarkUpdatedAt: null,

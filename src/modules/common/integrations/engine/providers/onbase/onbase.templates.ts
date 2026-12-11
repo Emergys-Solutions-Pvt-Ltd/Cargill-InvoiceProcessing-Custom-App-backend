@@ -21,7 +21,7 @@ const mapping = {
   amount: { path: 'keywords/Invoice_Amount', transform: 'number' as const },
 };
 
-const voided = { field: 'keywords/Invoice_Status', operator: 'in' as const, values: ['Void', 'Voided', 'Deleted'], setStatus: 'Rejected', onlyWhenStatusIn: ['Pending'] };
+const voided = { field: 'keywords/Invoice_Status', operator: 'in' as const, values: ['Void', 'Voided', 'Deleted'], setStatus: 'Rejected', onlyWhenStatusIn: [] as string[] };
 
 export const onbaseTemplates: ProviderTemplate[] = [
   {
@@ -46,7 +46,6 @@ export const onbaseTemplates: ProviderTemplate[] = [
       invoiceCodeTemplate: 'INV-{prefix}-OB-{documentId}',
       fieldMapping: mapping,
       cancellationRule: voided,
-      defaultStatus: 'Pending',
     },
   },
   {
@@ -71,7 +70,6 @@ export const onbaseTemplates: ProviderTemplate[] = [
       invoiceCodeTemplate: 'INV-{prefix}-OB-{documentId}',
       fieldMapping: mapping,
       cancellationRule: voided,
-      defaultStatus: 'Pending',
     },
   },
 ];

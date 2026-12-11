@@ -197,10 +197,17 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | GET | `/apps/:appId/invoices/:invoiceId` | Invoice Detail | Header, `attachments`, `lineItems` + app fields (GPP `ccpps`, `sfFields`; SJO `sjoFields`) |
 | GET | `/apps/:appId/invoices/:invoiceId/attachments` | Invoice Detail | Attachment list |
 | GET | `/apps/:appId/invoices/:invoiceId/pdf-attachment` | PDF preview | Primary PDF metadata |
-| PATCH | `/apps/:appId/invoices/:invoiceId/status` | – | `{ status }` |
+| PATCH | `/apps/:appId/invoices/:invoiceId/status` | – | **Deprecated** shim over the status engine: `{ status, expectedVersion? }`; 400 when the user's role / team / status does not allow it |
 | GET | `/apps/:appId/invoices/:invoiceId/audit-history` | Invoice Details "Audit History" | `{ data: [{ id, action, changedAt, user, changes: [{ field, oldValue, newValue }] }] }`, newest first; user null = system |
 | PUT | `/apps/:appId/invoices/:invoiceId/details` | Invoice Details "Save" | `{ processId, originCityId, destinationCityId, claimNumber, additionalInfo, assignedUserId }`; null clears |
-| POST | `/apps/:appId/invoices/:invoiceId/send-to-previous-team` | Invoice Details | Moves the invoice to the previous team (queue) by Teams sort order; 409 at the first team |
+| POST | `/apps/:appId/invoices/:invoiceId/send-to-previous-team` | Invoice Details | **Deprecated** shim over the status engine: runs the user's PREVIOUS_TEAM option; 400 when there is none |
+| GET | `/apps/:appId/invoices/:invoiceId/workflow-options` | Status drop-down | `{ status, rowVersion, options: [{ transitionId, actionKind, actingRole, toStatus, toStatusName, toStage, nextTeamId, nextTeamName, guardCodes, requiresAssigneeRole, isCurrent }] }` for the signed-in user |
+| POST | `/apps/:appId/invoices/:invoiceId/transitions` | Status change | `{ transitionId \| toStatus, expectedVersion, payload? }`; the only way to move an invoice; 400 not allowed / value missing, 409 stale version |
+| GET | `/apps/:appId/invoices/:invoiceId/field-access` | Invoice Details | `screen` → `{ screen, fields: [{ fieldKey, access }] }` (EDITABLE / READ_ONLY / HIDDEN) |
+| GET | `/apps/:appId/invoices/:invoiceId/status-history` | Invoice Details | `{ data: [...] }` every status / stage / team move, oldest first |
+| PUT | `/apps/:appId/invoices/:invoiceId/assignees/:roleCode` | Assign | `{ userId \| null }` (admin, or a non-ANY_USER role that holds the invoice; else 400) |
+| GET | `/apps/:appId/workflow/settings` | Workflow admin | `{ accessVersion, alwaysOfferCurrentStatus }` |
+| GET/POST/PUT/DELETE | `/apps/:appId/workflow/{teams,roles,states,transitions,field-access}` | Workflow admin (admin) | list / add / update `/:id` / deactivate `/:id`; transitions and field-access are paged; `members` = GET (paged), POST, DELETE `/:id`; `processes` = GET, POST, PUT `/:id` `{ isActive }`, DELETE `/:id`; `audit` = GET (paged). See the OpenAPI document |
 | POST | `/apps/:appId/invoices/:invoiceId/attachments?fileName=x.pdf` | PDF viewer upload icon | Raw PDF body (`Content-Type: application/pdf`, max 20 MB), stored by the attachment storage service (S3 or local) under `<App>/<YYYY>/<Mon>/<file name>`; becomes the primary PDF unless `primary=false` |
 | GET | `/apps/:appId/users` | Invoice Details "Assigned User" | Active users granted the app, plus admins |
 | GET | `/files/attachments/:app/:id?expires&sig` | PDF preview / download | Signed, short-lived URL (works in `<iframe>`); `&download=1` forces download |

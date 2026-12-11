@@ -34,6 +34,8 @@ export const toInvoiceListItem = (row: InvoiceRow) => {
     vendorName: row.vendorName,
     cuit: row.cuit,
     status: row.status,
+    rowVersion: row.rowVersion,
+    workflowStage: row.workflowStage,
     amount: toMoney(row.amount),
     currencyCode: row.currencyCode,
     pdfFileName: pdfAttachment?.fileName ?? null,

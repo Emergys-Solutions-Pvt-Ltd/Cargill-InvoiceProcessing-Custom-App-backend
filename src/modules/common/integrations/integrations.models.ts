@@ -12,7 +12,8 @@ export interface ProfileWrite {
   invoiceCodeTemplate: string;
   fieldMapping: Record<string, unknown>;
   cancellationRule: Record<string, unknown> | null;
-  defaultStatus: string;
+  /** Null = let the database decide (the application's initial workflow state for GP / SJO / ROSPBU) */
+  defaultStatus?: string;
   initialFrom: Date | null;
   sortOrder: number;
 }

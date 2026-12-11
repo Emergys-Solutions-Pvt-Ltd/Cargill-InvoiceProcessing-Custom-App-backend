@@ -6,6 +6,8 @@ import invoiceRoutes from '../invoices/invoices.controller.js';
 import invoiceViewRoutes from '../invoice-views/invoice-views.controller.js';
 import { applicationMailboxesRoutes, mailboxEmailsRoutes } from '../mailbox/mailbox-emails.controller.js';
 import reportRoutes from '../reports/reports.controller.js';
+import workflowAdminRoutes from '../workflow/workflow-admin.controller.js';
+import workflowInvoiceRoutes from '../workflow/workflow-invoice.controller.js';
 import type { AppModule } from './apps.models.js';
 import { listAssignableUsers, listVisibleApplications } from './apps.service.js';
 
@@ -23,7 +25,9 @@ router.get('/:appId/users', requireAppAccess, async (_req, res) => {
 });
 
 // List / create, then one invoice (/:invoiceId...) - invoices live in the app's own tables
-router.use('/:appId/invoices', requireAppAccess, appInvoicesRoutes, invoiceRoutes);
+router.use('/:appId/invoices', requireAppAccess, appInvoicesRoutes, invoiceRoutes, workflowInvoiceRoutes);
+// Workflow configuration (teams, roles, statuses, transitions, field access): administrators only
+router.use('/:appId/workflow', requireAppAccess, workflowAdminRoutes);
 // Invoice list "View" filter: the built-in view, the user's own views and the app's public views
 router.use('/:appId/invoice-views', requireAppAccess, invoiceViewRoutes);
 router.use('/:appId/config', requireAppAccess, appConfigRoutes);

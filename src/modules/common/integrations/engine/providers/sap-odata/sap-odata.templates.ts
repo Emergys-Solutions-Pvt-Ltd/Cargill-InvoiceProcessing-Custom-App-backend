@@ -27,7 +27,7 @@ const reversal = {
   operator: 'notEmpty' as const,
   values: [],
   setStatus: 'Rejected',
-  onlyWhenStatusIn: ['Pending'],
+  onlyWhenStatusIn: [] as string[], // only invoices still in the application's starting status
 };
 
 export const sapTemplates: ProviderTemplate[] = [
@@ -57,7 +57,6 @@ export const sapTemplates: ProviderTemplate[] = [
       invoiceCodeTemplate: 'INV-{prefix}-SAP-{SupplierInvoice}-{FiscalYear}',
       fieldMapping: baseMapping,
       cancellationRule: reversal,
-      defaultStatus: 'Pending',
     },
   },
   {
@@ -86,7 +85,6 @@ export const sapTemplates: ProviderTemplate[] = [
       invoiceCodeTemplate: 'INV-{prefix}-SAP-{SupplierInvoice}-{FiscalYear}',
       fieldMapping: baseMapping,
       cancellationRule: reversal,
-      defaultStatus: 'Pending',
     },
   },
 ];
