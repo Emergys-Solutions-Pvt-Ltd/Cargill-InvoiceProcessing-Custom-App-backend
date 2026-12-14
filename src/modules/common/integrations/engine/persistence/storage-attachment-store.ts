@@ -1,4 +1,4 @@
-import { callFunction } from '../../../../../core/db/procedures.js';
+import { callFunction, appRoutine } from '../../../../../core/db/procedures.js';
 import { findModuleBySlug } from '../../../apps/apps.dal.js';
 import type { AttachmentStorageService } from '../../../attachments/storage/attachment-storage.service.js';
 import type { SourceDocument } from '../core/contracts.js';
@@ -22,7 +22,7 @@ export class StorageAttachmentStore implements AttachmentStore {
   async withoutAttachment(moduleSlug: string, invoiceCodes: string[]): Promise<Set<string>> {
     if (invoiceCodes.length === 0) return new Set();
     const appSchema = await appSchemaOf(moduleSlug);
-    const rows = await callFunction<{ code: string }>(`${appSchema}.usp_integration_invoices_without_attachment`, {
+    const rows = await callFunction<{ code: string }>(appRoutine(appSchema, 'integration_invoices_without_attachment'), {
       p_invoice_codes: invoiceCodes,
     });
     return new Set(rows.map((r) => r.code));

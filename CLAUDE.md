@@ -24,8 +24,9 @@ Node >=20 (Docker uses 22). Raw `pg`, no ORM. zod validation. JWT auth. Swagger 
 - camelCase functions/variables; PascalCase classes/types; UPPER_SNAKE constants.
 
 ## Data access
-- Only `callFunction` / `callFunctionSingle` (`src/core/db/procedures.ts`) calling `<schema>.usp_*` with named parameters
-  (schemas app, app_auth, gpp, sjo, rospbu and `LATAM_V2` - Reports / invoice views; upper case, so `functionCall` quotes it).
+- Only `callFunction` / `callFunctionSingle` (`src/core/db/procedures.ts`) calling `usp_*` with named parameters. No schema in the name:
+  `DB_SCHEMA` (default `latam_v3`, the single schema) qualifies it; per-app routines use `appRoutine(appKey, 'invoice_list')` = `usp_gpp_invoice_list`.
+  `DB_SCHEMA=legacy` maps back to the old schemas (`legacy-routines.ts`, generated; revert switch).
   No inline SQL. Business rules live in the DB functions.
 - In each `*.dal.ts`: private `*Result` interfaces (snake_case) + `toX` mappers → camelCase.
 - After a DB function/type change: update the `*Result` interface and mapper.
@@ -57,7 +58,7 @@ Never enable `MAILBOX_POLLING_ENABLED` or `SYNC_WORKER_ENABLED`. Prefer `npm run
 `npm run typecheck` · `npx tsc --noEmit -p scripts` · `npm test` (212 tests passing as of 2026-12-10; no network, no DB).
 
 ## Known issues (don't "fix" without a task)
-README: error handler path wrong; says `app.usp_*` but functions span 5 schemas. (The attachment upload route
+README: error handler path wrong. (The attachment upload route
 `POST /api/apps/:appId/invoices/:invoiceId/attachments` does exist: `invoices.controller.ts`, mounted via `apps.controller.ts`
 - H-FE-BE-002 was rejected.) `docker-compose.yml` and `test:db` use `../database/...` but the folder is
 `../Cargill-InvoiceProcessing-Custom-App-database`. CCPP has no DELETE. `scripts/try-graph-token.ts` prints the full token.

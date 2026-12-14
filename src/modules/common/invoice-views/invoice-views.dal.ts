@@ -30,11 +30,11 @@ export const toInvoiceView = (r: ViewRow): InvoiceView => ({
 
 /** Built-in "All Invoices" first, then the user's views, then public views of others. Raises CA404 (module). */
 export const listInvoiceViews = async (moduleId: string, userId: string): Promise<InvoiceView[]> =>
-  (await callFunction<ViewRow>('LATAM_V2.usp_invoice_view_list', { p_module_id: moduleId, p_user_id: userId })).map(toInvoiceView);
+  (await callFunction<ViewRow>('usp_invoice_view_list', { p_module_id: moduleId, p_user_id: userId })).map(toInvoiceView);
 
 /** Raises CA400 (name, definition), CA404 (module), CA409 (the user already has a view with that name). */
 export const createInvoiceView = async (moduleId: string, userId: string, view: InvoiceViewInput): Promise<InvoiceView> =>
-  toInvoiceView(await callFunctionSingle<ViewRow>('LATAM_V2.usp_invoice_view_create', {
+  toInvoiceView(await callFunctionSingle<ViewRow>('usp_invoice_view_create', {
     p_module_id: moduleId,
     p_user_id: userId,
     p_name: view.name,
@@ -44,7 +44,7 @@ export const createInvoiceView = async (moduleId: string, userId: string, view: 
 
 /** Creator only. Raises CA400 (invalid), CA404 (not visible), CA409 (not the creator, name used). */
 export const updateInvoiceView = async (moduleId: string, viewId: string, userId: string, view: InvoiceViewInput): Promise<InvoiceView> =>
-  toInvoiceView(await callFunctionSingle<ViewRow>('LATAM_V2.usp_invoice_view_update', {
+  toInvoiceView(await callFunctionSingle<ViewRow>('usp_invoice_view_update', {
     p_module_id: moduleId,
     p_view_id: viewId,
     p_user_id: userId,
@@ -55,7 +55,7 @@ export const updateInvoiceView = async (moduleId: string, viewId: string, userId
 
 /** Creator only; also clears it from users' preferences. Raises CA404 (not visible), CA409 (not the creator). */
 export const deleteInvoiceView = async (moduleId: string, viewId: string, userId: string): Promise<number> =>
-  (await callFunctionSingle<{ rows_affected: number }>('LATAM_V2.usp_invoice_view_delete', {
+  (await callFunctionSingle<{ rows_affected: number }>('usp_invoice_view_delete', {
     p_module_id: moduleId,
     p_view_id: viewId,
     p_user_id: userId,
@@ -63,7 +63,7 @@ export const deleteInvoiceView = async (moduleId: string, viewId: string, userId
 
 /** One page of the invoice list. Raises CA400 (sort, search, page size), CA404 (module, view not visible). */
 export const runInvoiceView = async (moduleId: string, userId: string, q: InvoiceViewQuery): Promise<ReportRun> =>
-  toReportRun(await callFunctionSingle<RunRow>('LATAM_V2.usp_invoice_view_run', {
+  toReportRun(await callFunctionSingle<RunRow>('usp_invoice_view_run', {
     p_module_id: moduleId,
     p_user_id: userId,
     p_view_id: q.viewId,

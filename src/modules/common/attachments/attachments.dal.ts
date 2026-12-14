@@ -1,4 +1,4 @@
-import { callFunction, callFunctionSingle, toDate, type DbDate } from '../../../core/db/procedures.js';
+import { callFunction, callFunctionSingle, toDate, type DbDate, appRoutine } from '../../../core/db/procedures.js';
 import type { AppSchema } from '../apps/apps.models.js';
 import type { AttachmentRow, NewAttachment } from './attachments.models.js';
 
@@ -40,7 +40,7 @@ export const mapAttachmentResult = (appSchema: AppSchema, r: AttachmentResult): 
 });
 
 export const findAttachmentById = async (appSchema: AppSchema, id: string): Promise<AttachmentRow | null> => {
-  const [row] = await callFunction<AttachmentResult>(`${appSchema}.usp_attachment_get_by_id`, { p_attachment_id: id });
+  const [row] = await callFunction<AttachmentResult>(appRoutine(appSchema, 'attachment_get_by_id'), { p_attachment_id: id });
   return row ? mapAttachmentResult(appSchema, row) : null;
 };
 
@@ -48,7 +48,7 @@ export const findAttachmentById = async (appSchema: AppSchema, id: string): Prom
 export const addAttachment = async (appSchema: AppSchema, code: string, file: NewAttachment): Promise<AttachmentRow> =>
   mapAttachmentResult(
     appSchema,
-    await callFunctionSingle<AttachmentResult>(`${appSchema}.usp_attachment_add`, {
+    await callFunctionSingle<AttachmentResult>(appRoutine(appSchema, 'attachment_add'), {
       p_invoice_code: code,
       p_file_name: file.fileName,
       p_title: file.title,
@@ -66,7 +66,7 @@ export const addAttachment = async (appSchema: AppSchema, code: string, file: Ne
 
 /** Application code (GP, sjo, rospbu) of an invoice - decides the storage folder. Null = not found. */
 export const findInvoiceApplicationCode = async (appSchema: AppSchema, code: string): Promise<string | null> => {
-  const [row] = await callFunction<{ code: string }>(`${appSchema}.usp_attachment_storage_context`, { p_invoice_code: code });
+  const [row] = await callFunction<{ code: string }>(appRoutine(appSchema, 'attachment_storage_context'), { p_invoice_code: code });
   return row?.code ?? null;
 };
 
@@ -77,7 +77,7 @@ export const listAttachmentsByProvider = async (
   afterId: string | null,
   limit: number,
 ): Promise<AttachmentRow[]> =>
-  (await callFunction<AttachmentResult>(`${appSchema}.usp_attachment_list_by_provider`, { p_storage_provider: provider, p_after_id: afterId, p_limit: limit }))
+  (await callFunction<AttachmentResult>(appRoutine(appSchema, 'attachment_list_by_provider'), { p_storage_provider: provider, p_after_id: afterId, p_limit: limit }))
     .map((r) => mapAttachmentResult(appSchema, r));
 
 /** Repoints an attachment at its new location; false when it had already moved. */
@@ -87,7 +87,7 @@ export const moveAttachmentStorage = async (
   expectedProvider: 'local' | 's3',
   target: { provider: 'local' | 's3'; bucket: string | null; path: string; sha256: string | null; etag: string | null },
 ): Promise<boolean> => {
-  const row = await callFunctionSingle<{ rows_affected: number }>(`${appSchema}.usp_attachment_set_storage`, {
+  const row = await callFunctionSingle<{ rows_affected: number }>(appRoutine(appSchema, 'attachment_set_storage'), {
     p_attachment_id: id,
     p_expected_provider: expectedProvider,
     p_storage_provider: target.provider,

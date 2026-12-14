@@ -32,7 +32,7 @@ describe('Workflow: function calls', () => {
       'usp_field_access_rule_save', 'usp_workflow_config_set_active', 'usp_workflow_config_audit_list', 'usp_workflow_options_get',
       'usp_invoice_transition', 'usp_field_access_get', 'usp_invoice_status_history_list', 'usp_invoice_assignee_set',
     ]) {
-      assert.equal(functionCall(name, { p_app: 'GP' }).sql, `SELECT * FROM app.${name}(p_app => $1)`);
+      assert.equal(functionCall(name, { p_app: 'GP' }, 'latam_v3').sql, `SELECT * FROM latam_v3.${name}(p_app => $1)`);
     }
   });
 });
@@ -358,8 +358,8 @@ describe('GP details save: patch body -> usp_invoice_update_fields', () => {
 
   it('the function name passes the procedure whitelist with named arguments', () => {
     assert.equal(
-      functionCall('gpp.usp_invoice_update_fields', { p_invoice_code: 'X', p_fields: '{}', p_updated_by: ID, p_expected_version: null }).sql,
-      'SELECT * FROM gpp.usp_invoice_update_fields(p_invoice_code => $1, p_fields => $2, p_updated_by => $3, p_expected_version => $4)',
+      functionCall('usp_gpp_invoice_update_fields', { p_invoice_code: 'X', p_fields: '{}', p_updated_by: ID, p_expected_version: null }, 'latam_v3').sql,
+      'SELECT * FROM latam_v3.usp_gpp_invoice_update_fields(p_invoice_code => $1, p_fields => $2, p_updated_by => $3, p_expected_version => $4)',
     );
   });
 });

@@ -90,7 +90,7 @@ export const toReportRun = (r: RunRow): ReportRun => ({
 
 /** Raises CA400 for an invalid filter / page size. */
 export const listReports = async (moduleId: string, userId: string, f: ReportFilters) => {
-  const rows = await callFunction<ReportRow & PageColumns>('LATAM_V2.usp_report_list', {
+  const rows = await callFunction<ReportRow & PageColumns>('usp_report_list', {
     p_module_id: moduleId,
     p_user_id: userId,
     p_ownership: toDbValue(f.ownership),
@@ -106,13 +106,13 @@ export const listReports = async (moduleId: string, userId: string, f: ReportFil
 /** Records the view (Recently Viewed). Raises CA404 when not found in the module or private to someone else. */
 export const getReport = async (moduleId: string, reportId: string, userId: string): Promise<Report> =>
   toReport(
-    await callFunctionSingle<ReportRow>('LATAM_V2.usp_report_get', { p_module_id: moduleId, p_report_id: reportId, p_user_id: userId }),
+    await callFunctionSingle<ReportRow>('usp_report_get', { p_module_id: moduleId, p_report_id: reportId, p_user_id: userId }),
   );
 
 /** Raises CA400 (blank name, invalid definition), CA404 (module), CA409 (name already used in the module). */
 export const createReport = async (moduleId: string, userId: string, report: NewReport): Promise<Report> =>
   toReport(
-    await callFunctionSingle<ReportRow>('LATAM_V2.usp_report_create', {
+    await callFunctionSingle<ReportRow>('usp_report_create', {
       p_module_id: moduleId,
       p_user_id: userId,
       p_name: report.name,
@@ -127,7 +127,7 @@ export const createReport = async (moduleId: string, userId: string, report: New
 /** Creator, an Admin or a folder editor (can_edit). Raises CA400 (invalid), CA404 (not visible), CA409 (may not edit, name used). */
 export const updateReport = async (moduleId: string, reportId: string, userId: string, changes: ReportChanges): Promise<Report> =>
   toReport(
-    await callFunctionSingle<ReportRow>('LATAM_V2.usp_report_update', {
+    await callFunctionSingle<ReportRow>('usp_report_update', {
       p_module_id: moduleId,
       p_report_id: reportId,
       p_user_id: userId,
@@ -142,7 +142,7 @@ export const updateReport = async (moduleId: string, reportId: string, userId: s
 
 /** Same rights as updateReport. Raises CA404 (not visible), CA409 (may not edit). */
 export const deleteReport = async (moduleId: string, reportId: string, userId: string): Promise<number> =>
-  (await callFunctionSingle<{ rows_affected: number }>('LATAM_V2.usp_report_delete', {
+  (await callFunctionSingle<{ rows_affected: number }>('usp_report_delete', {
     p_module_id: moduleId,
     p_report_id: reportId,
     p_user_id: userId,
@@ -151,7 +151,7 @@ export const deleteReport = async (moduleId: string, reportId: string, userId: s
 /** Idempotent. Raises CA404 like getReport. */
 export const setReportSubscription = async (moduleId: string, reportId: string, userId: string, subscribed: boolean): Promise<Report> =>
   toReport(
-    await callFunctionSingle<ReportRow>('LATAM_V2.usp_report_subscribe', {
+    await callFunctionSingle<ReportRow>('usp_report_subscribe', {
       p_module_id: moduleId,
       p_report_id: reportId,
       p_user_id: userId,
@@ -161,7 +161,7 @@ export const setReportSubscription = async (moduleId: string, reportId: string, 
 
 /** The builder's Fields panel. Raises CA400 (type), CA404 (module). */
 export const listReportFields = async (moduleId: string, kind: ReportKind): Promise<ReportField[]> =>
-  (await callFunction<FieldRow>('LATAM_V2.usp_report_field_list', { p_module_id: moduleId, p_report_type: toDbValue(kind) }))
+  (await callFunction<FieldRow>('usp_report_field_list', { p_module_id: moduleId, p_report_type: toDbValue(kind) }))
     .map((f) => ({ key: f.field_key, label: f.label, type: f.data_type, group: f.group_name }));
 
 /**
@@ -172,7 +172,7 @@ export const runReport = async (
   moduleId: string, userId: string, kind: ReportKind, definition: Partial<ReportDefinition>, page: number, limit: number,
   overrides?: RunOverrides,
 ): Promise<ReportRun> => {
-  const r = await callFunctionSingle<RunRow>('LATAM_V2.usp_report_run', {
+  const r = await callFunctionSingle<RunRow>('usp_report_run', {
     p_module_id: moduleId,
     p_user_id: userId,
     p_report_type: toDbValue(kind),
@@ -200,7 +200,7 @@ interface RangeRow {
 
 /** The user (null = default) sets the week start used for the from / to of the ranges. */
 export const listReportRanges = async (userId?: string): Promise<ReportRange[]> =>
-  (await callFunction<RangeRow>('LATAM_V2.usp_report_range_list', { p_user_id: userId ?? null }))
+  (await callFunction<RangeRow>('usp_report_range_list', { p_user_id: userId ?? null }))
     .map((r) => ({
       key: r.range_key, label: r.label, needsN: r.needs_n, needsDates: r.needs_dates, fixedN: r.fixed_n ?? null, group: r.group_name,
       from: toDay(r.d_from), to: toDay(r.d_to),
@@ -226,7 +226,7 @@ interface OptionsRow {
 
 /** What the run page and builder may offer for a kind (Date Field, Range, Show, Summarize by, summaries). Raises CA400 (type), CA404 (module). */
 export const getReportOptions = async (moduleId: string, userId: string, kind: ReportKind): Promise<ReportOptions> => {
-  const r = await callFunctionSingle<OptionsRow>('LATAM_V2.usp_report_options', {
+  const r = await callFunctionSingle<OptionsRow>('usp_report_options', {
     p_module_id: moduleId, p_user_id: userId, p_report_type: toDbValue(kind),
   });
   return {
@@ -242,12 +242,12 @@ export const getReportOptions = async (moduleId: string, userId: string, kind: R
 };
 
 export const listReportSettings = async (): Promise<ReportSetting[]> =>
-  (await callFunction<{ key: string; value: string; description: string | null }>('LATAM_V2.usp_report_setting_list'))
+  (await callFunction<{ key: string; value: string; description: string | null }>('usp_report_setting_list'))
     .map((r) => ({ key: r.key, value: r.value, description: r.description }));
 
 /** Admin only. Raises CA400 (unknown key, bad value), CA409 (not an Admin). */
 export const saveReportSetting = async (userId: string, key: string, value: string): Promise<ReportSetting> => {
-  const r = await callFunctionSingle<{ key: string; value: string; description: string | null }>('LATAM_V2.usp_report_setting_save', {
+  const r = await callFunctionSingle<{ key: string; value: string; description: string | null }>('usp_report_setting_save', {
     p_user_id: userId, p_key: key, p_value: value,
   });
   return { key: r.key, value: r.value, description: r.description };
@@ -285,11 +285,11 @@ const toFolder = (r: FolderRow): ReportFolder => ({
 
 /** The folders of the app the user may open. Raises CA404 (module). */
 export const listReportFolders = async (moduleId: string, userId: string): Promise<ReportFolder[]> =>
-  (await callFunction<FolderRow>('LATAM_V2.usp_report_folder_list', { p_module_id: moduleId, p_user_id: userId })).map(toFolder);
+  (await callFunction<FolderRow>('usp_report_folder_list', { p_module_id: moduleId, p_user_id: userId })).map(toFolder);
 
 /** Admin only. id = change. Raises CA400 (name, share), CA404 (module / folder), CA409 (not an Admin, name used). */
 export const saveReportFolder = async (moduleId: string, userId: string, id: string | null, folder: FolderInput): Promise<ReportFolder> =>
-  toFolder(await callFunctionSingle<FolderRow>('LATAM_V2.usp_report_folder_save', {
+  toFolder(await callFunctionSingle<FolderRow>('usp_report_folder_save', {
     p_module_id: moduleId,
     p_user_id: userId,
     p_folder: JSON.stringify({
@@ -303,7 +303,7 @@ export const saveReportFolder = async (moduleId: string, userId: string, id: str
 
 /** Admin only; an empty folder. Raises CA404, CA409 (not an Admin, still has reports). */
 export const deleteReportFolder = async (moduleId: string, folderId: string, userId: string): Promise<number> =>
-  (await callFunctionSingle<{ rows_affected: number }>('LATAM_V2.usp_report_folder_delete', {
+  (await callFunctionSingle<{ rows_affected: number }>('usp_report_folder_delete', {
     p_module_id: moduleId,
     p_folder_id: folderId,
     p_user_id: userId,
@@ -322,7 +322,7 @@ interface EntryRow {
 
 /** What the app's "Report" button offers this user (the Malt rule is data in the database). Raises CA404 (module). */
 export const listReportEntries = async (moduleId: string, userId: string): Promise<ReportEntry[]> =>
-  (await callFunction<EntryRow>('LATAM_V2.usp_report_entry_list', { p_module_id: moduleId, p_user_id: userId })).map((e) => ({
+  (await callFunction<EntryRow>('usp_report_entry_list', { p_module_id: moduleId, p_user_id: userId })).map((e) => ({
     key: e.entry_key,
     label: e.label,
     kind: e.kind.toLowerCase() as ReportEntry['kind'],

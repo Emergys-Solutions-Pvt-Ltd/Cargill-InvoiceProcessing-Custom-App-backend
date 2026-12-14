@@ -18,6 +18,8 @@ const envSchema = z.object({
   /** Path to the server's CA certificate (PEM) for DB_SSL=verify-full, e.g. Supabase's root cert */
   DB_SSL_CA: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().positive().default(5),
+  /** Which database layout the API calls: latam_v3 = the single schema (default); legacy = the old schemas (app, app_auth, gpp, sjo, rospbu, LATAM_V2): the revert switch. */
+  DB_SCHEMA: z.enum(['latam_v3', 'legacy']).default('latam_v3'),
 
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   /** Absolute lifetime of an app token; the idle timeout below usually ends a session first. */

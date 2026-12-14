@@ -66,4 +66,22 @@ describe('invoice detail: HIDDEN values are null', () => {
     assert.equal(m.rospbuDetails, null);
     assert.equal(m.amount, null);
   });
+  it('identity keys are never nulled even when the catalog says HIDDEN (GP team user: id)', () => {
+    const d = { ...detail(), rowVersion: 3, appId: 'GP', invoiceNumber: 'IN-GP-1', applicationCode: 'GPP' };
+    const hidden = hiddenFieldKeys([
+      { fieldKey: 'id', access: 'HIDDEN' }, { fieldKey: 'invoice_code', access: 'HIDDEN' }, { fieldKey: 'row_version', access: 'HIDDEN' },
+      { fieldKey: 'version', access: 'HIDDEN' }, { fieldKey: 'app_id', access: 'HIDDEN' }, { fieldKey: 'application_code', access: 'HIDDEN' },
+      { fieldKey: 'invoice_number', access: 'HIDDEN' }, { fieldKey: 'status', access: 'HIDDEN' }, { fieldKey: 'cuit', access: 'HIDDEN' },
+    ]);
+    assert.deepEqual(hidden, ['cuit']);
+    // even if a hidden list still reaches maskHiddenFields, the key guard keeps them
+    const m = maskHiddenFields(d, ['id', 'invoice_code', 'row_version', 'version', 'app_id', 'application_code', 'invoice_number', 'status', 'cuit']);
+    assert.equal(m.id, 'INV-1');
+    assert.equal(m.rowVersion, 3);
+    assert.equal(m.appId, 'GP');
+    assert.equal(m.invoiceNumber, 'IN-GP-1');
+    assert.equal(m.applicationCode, 'GPP');
+    assert.equal(m.status, 'Indexing');
+    assert.equal(m.cuit, null); // a truly hidden data field is still null
+  });
 });

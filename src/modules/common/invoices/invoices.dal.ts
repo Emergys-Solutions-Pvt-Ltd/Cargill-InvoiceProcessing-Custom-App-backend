@@ -1,13 +1,4 @@
-import {
-  callFunction,
-  callFunctionAs,
-  callFunctionSingle,
-  callFunctionSingleAs,
-  toDate,
-  toPageMeta,
-  type DbDate,
-  type PageColumns,
-} from '../../../core/db/procedures.js';
+import { callFunction, callFunctionAs, callFunctionSingle, callFunctionSingleAs, toDate, toPageMeta, type DbDate, type PageColumns, appRoutine } from '../../../core/db/procedures.js';
 import { HttpError } from '../../../core/http/http-error.js';
 import type { AppModule, AppSchema } from '../apps/apps.models.js';
 import { mapAttachmentResult, type AttachmentResult } from '../attachments/attachments.dal.js';
@@ -190,7 +181,7 @@ const toLineItem = (r: LineItemResult): LineItemRow => ({
 
 export const listInvoices = async (appModule: AppModule, f: InvoiceListFilters) => {
   // app.udt_invoice_list_result: invoice (jsonb of udt_invoice_result) + paging columns
-  const rows = await callFunction<{ invoice: InvoiceResult } & PageColumns & InvoiceExtensionData>(`${appModule.appSchema}.usp_invoice_list`, {
+  const rows = await callFunction<{ invoice: InvoiceResult } & PageColumns & InvoiceExtensionData>(appRoutine(appModule.appSchema, 'invoice_list'), {
     p_module_id: appModule.moduleId,
     p_search: f.search || null,
     p_status: f.status,
@@ -208,7 +199,7 @@ export const getInvoiceDetail = async (appSchema: AppSchema, code: string): Prom
     attachments: AttachmentResult[];
     line_items: LineItemResult[];
     source_email: InvoiceEmailResult | null;
-  } & InvoiceExtensionData>(`${appSchema}.usp_invoice_get_by_code`, { p_invoice_code: code });
+  } & InvoiceExtensionData>(appRoutine(appSchema, 'invoice_get_by_code'), { p_invoice_code: code });
   if (!row) return null;
   // Every other column (sf_fields, ccpps, sjo_fields, ...) belongs to an app module's extension
   const { invoice, attachments, line_items, source_email, ...extensions } = row;
@@ -247,7 +238,7 @@ const udtInvoiceInput = (rows: NewInvoice[]) =>
  * Returns the created invoice codes in request order.
  */
 export const insertInvoices = async (appModule: AppModule, invoices: NewInvoice[], userId: string): Promise<string[]> => {
-  const rows = await callFunctionAs<{ code: string }>(userId, `${appModule.appSchema}.usp_invoice_create_batch`, {
+  const rows = await callFunctionAs<{ code: string }>(userId, appRoutine(appModule.appSchema, 'invoice_create_batch'), {
     p_module_id: appModule.moduleId,
     p_created_by: userId,
     p_invoices: udtInvoiceInput(invoices),
@@ -260,7 +251,7 @@ export const insertInvoices = async (appModule: AppModule, invoices: NewInvoice[
 
 /** Invoice Details "Save". NULL clears a field. Raises CA400 (unknown / inactive reference), CA404. */
 export const updateInvoiceDetails = async (appSchema: AppSchema, code: string, userId: string, input: InvoiceDetailsInput) => {
-  await callFunctionSingleAs(userId, `${appSchema}.usp_invoice_update_details`, {
+  await callFunctionSingleAs(userId, appRoutine(appSchema, 'invoice_update_details'), {
     p_invoice_code: code,
     p_process_id: input.processId,
     p_origin_city_id: input.originCityId,
@@ -286,7 +277,7 @@ export const updateInvoiceFields = async (
   expectedVersion: number | null,
 ) => {
   try {
-    const row = await callFunctionSingleAs<{ rows_affected: number }>(userId, `${appSchema}.usp_invoice_update_fields`, {
+    const row = await callFunctionSingleAs<{ rows_affected: number }>(userId, appRoutine(appSchema, 'invoice_update_fields'), {
       p_invoice_code: code,
       p_fields: JSON.stringify(fields),
       p_updated_by: userId,
@@ -323,4 +314,4 @@ const toInvoiceAuditEvent = (r: InvoiceAuditResult): InvoiceAuditEvent => ({
 
 /** Created / updated / deleted events of one invoice, newest first. Raises CA404 when the invoice does not exist. */
 export const listInvoiceAudit = async (appSchema: AppSchema, code: string): Promise<InvoiceAuditEvent[]> =>
-  (await callFunction<InvoiceAuditResult>(`${appSchema}.usp_invoice_audit_list`, { p_invoice_code: code })).map(toInvoiceAuditEvent);
+  (await callFunction<InvoiceAuditResult>(appRoutine(appSchema, 'invoice_audit_list'), { p_invoice_code: code })).map(toInvoiceAuditEvent);

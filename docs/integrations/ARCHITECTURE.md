@@ -11,8 +11,8 @@ database (`database/postgres`), frontend (`Settings > SAP Configuration`).
 |---|---|---|
 | Frontend | React 19 + Vite, react-router 7, axios `apiClient` (`/api`, 5 s timeout), `LanguageContext` (en/es), plain CSS theme | New screens follow `pages/settings/*` patterns (Modal, ConfirmDialog, Pager, badges, toasts) |
 | Backend | Express 5 + TypeScript (NodeNext), zod validation (`utils/validate.parse`), `HttpError`, JWT `authenticate`, `requireAdmin` | New module `modules/integrations` mounted at `/api/integrations`, admin-only |
-| Data access | PostgreSQL (Supabase), schema `app`; **all access through `app.usp_*` functions** returning `app.udt_*` composite types; errors `CA400/CA404/CA409` → HTTP | Integration persistence follows the same function + type convention |
-| Invoice model | one table per app: `gpp.gpp_invoices`, `sjo.sjo_invoices`, `rospbu.rospbu_invoices` (profile module → application → schema), vendor by **CUIT** (unique), status from `app.statuses`, workflow fields (team, assigned user, process) | SAP invoices land in the same table, targeted at a GP or SJO module; workflow fields are never overwritten by sync |
+| Data access | PostgreSQL (Supabase), single schema `latam_v3` (`DB_SCHEMA`); **all access through `latam_v3.usp_*` functions** (per-app ones are `usp_<app>_*`, e.g. `usp_gpp_invoice_list`) returning `udt_*` composite types; errors `CA400/CA404/CA409` → HTTP | Integration persistence follows the same function + type convention |
+| Invoice model | one table per app, all in `latam_v3`: `gpp_invoices`, `sjo_invoices`, `rospbu_invoices` (profile module → application → table prefix), vendor by **CUIT** (unique), status from `app_statuses`, workflow fields (team, assigned user, process) | SAP invoices land in the same table, targeted at a GP or SJO module; workflow fields are never overwritten by sync |
 | Invoice creation | `usp_invoice_create_batch` (all-or-nothing, daily `max_invoices_limit`) | Sync uses a dedicated idempotent upsert function instead (row-level outcomes, no daily UI limit) |
 | Background jobs | **None** (no queue, scheduler, Redis) | See §3 – PostgreSQL-backed queue + in-process worker; no new infrastructure |
 | Logging / monitoring | `console` + `morgan` | Small structured JSON logger with secret redaction; job metrics in the database |
@@ -66,7 +66,7 @@ flowchart LR
     REPO[Invoice Sync Repository]
     EV[Lifecycle events<br/>audit · logs]
   end
-  DB[("PostgreSQL schema app<br/>integrations · profiles · jobs · errors<br/>invoice_external_refs · invoices")]
+  DB[("PostgreSQL schema latam_v3<br/>integrations · profiles · jobs · errors<br/>invoice_external_refs · invoices")]
   ODATA[("SAP OData service<br/>e.g. API_SUPPLIERINVOICE_PROCESS_SRV")]
 
   UI -->|HTTPS + JWT| R --> CS --> DB
@@ -98,7 +98,7 @@ flowchart LR
 | Provider Registry (Factory) | `integrations/core/provider-registry.ts` | Map `provider_type` → provider; adding a provider = registering it | – |
 
 Core business logic (GP / SJO workflow, invoice detail, team assignment) has **no dependency** on the
-integration code; the only shared surface is each app's invoices table plus its `invoice_external_refs` (written by `<app>.usp_sync_invoice_apply`, called per row by `app.usp_sync_page_apply`).
+integration code; the only shared surface is each app's invoices table plus its `invoice_external_refs` (written by `usp_<app>_sync_invoice_apply`, called per row by `usp_sync_page_apply`, both in `latam_v3`).
 
 ## 5. Synchronization flow
 
