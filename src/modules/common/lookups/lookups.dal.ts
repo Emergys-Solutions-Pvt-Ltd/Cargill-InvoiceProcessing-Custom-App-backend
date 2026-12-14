@@ -1,6 +1,6 @@
 import { callFunctionSingle } from '../../../core/db/procedures.js';
 
-// app.udt_lookups_result: jsonb arrays of udt_vendor_result / udt_lookup_value_result /
+// "LATAM_V2".udt_lookups_result: jsonb arrays of udt_vendor_result / udt_lookup_value_result /
 // udt_master_data_option_result (statuses)
 interface LookupsResult {
   vendors: { id: string; legal_name: string; cuit: string }[];
@@ -9,8 +9,9 @@ interface LookupsResult {
   statuses: { id: string; code: string; name: string; color: string | null }[];
 }
 
-export const getLookups = async () => {
-  const result = await callFunctionSingle<LookupsResult>('usp_lookup_get_all');
+/** moduleId = application_master.app_id; null = GP (the function's default). */
+export const getLookups = async (moduleId: string | null) => {
+  const result = await callFunctionSingle<LookupsResult>('LATAM_V2.usp_lookup_get_all', { p_module_id: moduleId });
   return {
     vendors: result.vendors.map((v) => ({ name: v.legal_name, cuit: v.cuit })),
     stations: result.stations.map((s) => s.name),

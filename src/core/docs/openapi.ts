@@ -16,12 +16,13 @@ const paged = (item: string, key = 'data') => ({
 const nullableString = { type: 'string', nullable: true };
 const money = { type: 'string', pattern: '^\\d+\\.\\d{2}$', example: '15000.00' };
 const status = {
-  type: 'string', maxLength: 20, example: 'Pending',
+  type: 'string', maxLength: 255, example: 'Pending',
   description: 'A status code from Settings > Configuration > Statuses (GET /lookups); matched case-insensitively',
 };
 const entity = {
   name: 'entity', in: 'path', required: true,
-  schema: { type: 'string', enum: ['countries', 'states', 'cities', 'business-units', 'teams', 'statuses', 'processes', 'erp-systems'] },
+  schema: { type: 'string', enum: ['countries', 'states', 'cities', 'business-units', 'teams', 'statuses', 'processes', 'erp-systems', 'currencies', 'applications'] },
+  description: 'states, cities and processes answer 501 (no LATAM_V2 table yet). applications is the read-only parent of teams and statuses.',
 };
 const itemId = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } };
 
@@ -32,6 +33,7 @@ export const openApiDocument = {
     version: '1.0.0',
     description: [
       'REST API for the Cargill payment-processing apps (GP, SJO, ROSPBU).',
+      'Database: every function lives in the "LATAM_V2" schema. Features with no LATAM_V2 table yet answer 501 { message: "<feature> is not implemented yet.", details: { feature, reason } }: invoice PDFs and attachments, audit history, email inbox and registration (/api/mailboxes, app mailboxes), file download (/api/files), integrations (/api/integrations). Password sign-in uses the existing app_auth accounts; everything else is LATAM_V2.',
       '',
       '**Auth**: call `POST /auth/login` (or `POST /auth/sso` with a Microsoft Entra ID token), then click **Authorize** and paste the returned `token`.',
       'Sessions end on `POST /auth/logout` or after SESSION_IDLE_TIMEOUT_MINUTES (default 30) without API calls.',
@@ -218,17 +220,19 @@ export const openApiDocument = {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
       get: {
         tags: ['Invoices'], summary: 'Primary PDF metadata with a signed URL',
-        responses: { 200: json(ref('PdfAttachmentInfo')), ...errors(401, 403, 404) },
+        description: 'LATAM_V2 has no attachment tables yet: answers 501 "Invoice attachments (PDF) is not implemented yet."',
+        responses: { 200: json(ref('PdfAttachmentInfo')), ...errors(401, 403, 404), 501: json(ref('Error'), 'Not implemented yet') },
       },
     },
     '/apps/{appId}/invoices/{invoiceId}/audit-history': {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
       get: {
         tags: ['Invoices'], summary: 'Invoice Details "Audit History" tab - created / updated / deleted events, newest first',
-        description: 'Recorded by a database trigger for every change of the invoice row, by the API (user = the signed-in user) '
+        description: 'LATAM_V2 has no audit log table yet: answers 501 "Invoice audit history is not implemented yet." '
+          + '(404 first when the invoice does not exist). Previously: recorded by a database trigger for every change of the invoice row, by the API (user = the signed-in user) '
           + 'or by background jobs (user = null: SAP / OnBase sync, mailbox). Updates list the changed fields; reference fields '
           + '(process, team, assigned user, cities ...) hold the names at the time of the change.',
-        responses: { 200: json({ type: 'object', properties: { data: { type: 'array', items: ref('InvoiceAuditEvent') } } }), ...errors(401, 403, 404) },
+        responses: { 200: json({ type: 'object', properties: { data: { type: 'array', items: ref('InvoiceAuditEvent') } } }), ...errors(401, 403, 404), 501: json(ref('Error'), 'Not implemented yet') },
       },
     },
     '/apps/{appId}/invoices/{invoiceId}/status': {
@@ -648,7 +652,11 @@ export const openApiDocument = {
       },
     },
     '/lookups': {
-      get: { tags: ['Lookups'], summary: 'Vendors, stations, statuses and teams', responses: { 200: json(ref('Lookups')), ...errors(401) } },
+      get: {
+        tags: ['Lookups'], summary: 'Vendors, stations, statuses and teams of one app',
+        parameters: [{ name: 'appId', in: 'query', required: false, schema: { type: 'string', example: 'sjo' }, description: 'Module slug; default GP (each app has its own status picklist)' }],
+        responses: { 200: json(ref('Lookups')), ...errors(401, 404) },
+      },
     },
     '/master-data/entities': {
       get: {
@@ -1056,7 +1064,7 @@ export const openApiDocument = {
           invoice1a: { ...nullableString, example: '0001-000501' },
           invoice2a: { ...nullableString, example: '0001-000502' },
           amount: { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string' }], example: '18500.00' },
-          status: { ...status, default: 'Pending', description: 'Case-insensitive' },
+          status: { ...status, description: 'Case-insensitive. Omitted = the app default (GP / ROSPBU Pending, SJO Indexing)' },
           receptionDate: { type: 'string', example: '2026-10-21', description: 'YYYY-MM-DD; defaults to today' },
           emailReceptionDate: { ...nullableString, example: '2026-10-21T13:00:00.000Z', description: 'ISO 8601 with Z or an offset (the UI sends the user\'s local time in UTC); a value without a zone is taken as UTC' },
           assignedUserId: { type: 'string', format: 'uuid', nullable: true, description: 'Assign To: active user with access to the app' },

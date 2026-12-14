@@ -8,6 +8,8 @@ import {
   type DbDate,
   type PageColumns,
 } from '../../../core/db/procedures.js';
+import { notImplemented } from '../../../core/http/not-implemented.js';
+import { appFunction } from '../apps/app-functions.js';
 import type { AppModule, AppSchema } from '../apps/apps.models.js';
 import { mapAttachmentResult, type AttachmentResult } from '../attachments/attachments.dal.js';
 import type {
@@ -184,7 +186,7 @@ const toLineItem = (r: LineItemResult): LineItemRow => ({
 
 export const listInvoices = async (appModule: AppModule, f: InvoiceListFilters) => {
   // app.udt_invoice_list_result: invoice (jsonb of udt_invoice_result) + paging columns
-  const rows = await callFunction<{ invoice: InvoiceResult } & PageColumns & InvoiceExtensionData>(`${appModule.appSchema}.usp_invoice_list`, {
+  const rows = await callFunction<{ invoice: InvoiceResult } & PageColumns & InvoiceExtensionData>(appFunction(appModule.appSchema, 'invoice_list'), {
     p_module_id: appModule.moduleId,
     p_search: f.search || null,
     p_status: f.status,
@@ -202,7 +204,7 @@ export const getInvoiceDetail = async (appSchema: AppSchema, code: string): Prom
     attachments: AttachmentResult[];
     line_items: LineItemResult[];
     source_email: InvoiceEmailResult | null;
-  } & InvoiceExtensionData>(`${appSchema}.usp_invoice_get_by_code`, { p_invoice_code: code });
+  } & InvoiceExtensionData>(appFunction(appSchema, 'invoice_get_by_code'), { p_invoice_code: code });
   if (!row) return null;
   // Every other column (sf_fields, ccpps, sjo_fields, ...) belongs to an app module's extension
   const { invoice, attachments, line_items, source_email, ...extensions } = row;
@@ -241,7 +243,7 @@ const udtInvoiceInput = (rows: NewInvoice[]) =>
  * Returns the created invoice codes in request order.
  */
 export const insertInvoices = async (appModule: AppModule, invoices: NewInvoice[], userId: string): Promise<string[]> => {
-  const rows = await callFunctionAs<{ code: string }>(userId, `${appModule.appSchema}.usp_invoice_create_batch`, {
+  const rows = await callFunctionAs<{ code: string }>(userId, appFunction(appModule.appSchema, 'invoice_create_batch'), {
     p_module_id: appModule.moduleId,
     p_created_by: userId,
     p_invoices: udtInvoiceInput(invoices),
@@ -251,12 +253,12 @@ export const insertInvoices = async (appModule: AppModule, invoices: NewInvoice[
 
 /** Raises CA400 for an unknown / inactive status code, CA404 when the invoice does not exist. */
 export const updateInvoiceStatus = async (appSchema: AppSchema, code: string, status: InvoiceStatus, userId: string) => {
-  await callFunctionSingleAs(userId, `${appSchema}.usp_invoice_update_status`, { p_invoice_code: code, p_status: status });
+  await callFunctionSingleAs(userId, appFunction(appSchema, 'invoice_update_status'), { p_invoice_code: code, p_status: status });
 };
 
 /** Invoice Details "Save". NULL clears a field. Raises CA400 (unknown / inactive reference), CA404. */
 export const updateInvoiceDetails = async (appSchema: AppSchema, code: string, userId: string, input: InvoiceDetailsInput) => {
-  await callFunctionSingleAs(userId, `${appSchema}.usp_invoice_update_details`, {
+  await callFunctionSingleAs(userId, appFunction(appSchema, 'invoice_update_details'), {
     p_invoice_code: code,
     p_process_id: input.processId,
     p_origin_city_id: input.originCityId,
@@ -270,7 +272,7 @@ export const updateInvoiceDetails = async (appSchema: AppSchema, code: string, u
 
 /** Moves the invoice to the previous team (queue). Raises CA404, CA409 (no team / already first). */
 export const sendToPreviousTeam = async (appSchema: AppSchema, code: string, userId: string): Promise<{ id: string; name: string }> => {
-  const team = await callFunctionSingleAs<{ id: string; name: string }>(userId, `${appSchema}.usp_invoice_send_to_previous_team`, {
+  const team = await callFunctionSingleAs<{ id: string; name: string }>(userId, appFunction(appSchema, 'invoice_send_to_previous_team'), {
     p_invoice_code: code,
   });
   return { id: team.id, name: team.name };
@@ -297,5 +299,9 @@ const toInvoiceAuditEvent = (r: InvoiceAuditResult): InvoiceAuditEvent => ({
 });
 
 /** Created / updated / deleted events of one invoice, newest first. Raises CA404 when the invoice does not exist. */
-export const listInvoiceAudit = async (appSchema: AppSchema, code: string): Promise<InvoiceAuditEvent[]> =>
-  (await callFunction<InvoiceAuditResult>(`${appSchema}.usp_invoice_audit_list`, { p_invoice_code: code })).map(toInvoiceAuditEvent);
+// LATAM_V2 has no invoice audit log table yet: 501 "Invoice audit history is not implemented yet."
+// Kept: the result shape and mapper for when the table exists.
+export const listInvoiceAudit = async (appSchema: AppSchema, code: string): Promise<InvoiceAuditEvent[]> => {
+  void [appSchema, code, toInvoiceAuditEvent];
+  throw notImplemented('Invoice audit history');
+};

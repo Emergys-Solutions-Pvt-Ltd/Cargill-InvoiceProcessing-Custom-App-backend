@@ -1,6 +1,8 @@
 import express, { Router, type Request, type Response } from 'express';
 import { parse } from '../../../core/http/validate.js';
 import { HttpError } from '../../../core/http/http-error.js';
+import { notImplemented } from '../../../core/http/not-implemented.js';
+import { ATTACHMENTS_FEATURE } from '../attachments/attachments.dal.js';
 import { signedAttachmentUrl } from '../../../core/utils/file-url.js';
 import { toIsoDateTime } from '../../../core/utils/format.js';
 import type { AppModule } from '../apps/apps.models.js';
@@ -31,6 +33,8 @@ export const loadInvoice = async (req: Request, res: Response) => {
 /** GET /api/apps/:appId/invoices/:invoiceId/pdf-attachment - primary PDF metadata */
 router.get('/:invoiceId/pdf-attachment', async (req, res) => {
   const { invoice, attachments } = await loadInvoice(req, res);
+  // LATAM_V2 has no attachment table yet: say so instead of "no PDF" (the invoice itself must exist: 404 first)
+  if (attachments.length === 0) throw notImplemented(ATTACHMENTS_FEATURE);
   const pdf = attachments.find((a) => a.id === invoice.pdfAttachmentId);
   if (!pdf) throw HttpError.notFound('Invoice has no PDF attachment');
   res.json({
@@ -47,6 +51,7 @@ router.get('/:invoiceId/pdf-attachment', async (req, res) => {
 /** GET /api/apps/:appId/invoices/:invoiceId/attachments */
 router.get('/:invoiceId/attachments', async (req, res) => {
   const { attachments } = await loadInvoice(req, res);
+  if (attachments.length === 0) throw notImplemented(ATTACHMENTS_FEATURE);
   res.json(attachments.map(toAttachment));
 });
 
@@ -54,6 +59,7 @@ router.get('/:invoiceId/attachments', async (req, res) => {
 router.get('/:invoiceId/audit-history', async (req, res) => {
   const appModule = res.locals.appModule as AppModule;
   const { invoiceId } = parse(invoiceCodeParam, req.params);
+  await getAppInvoice(appModule, invoiceId); // 404 for an unknown invoice before the 501 below
   const events = await getInvoiceAuditHistory(appModule.appSchema, invoiceId);
   res.json({ data: events.map(toInvoiceAuditEvent) });
 });

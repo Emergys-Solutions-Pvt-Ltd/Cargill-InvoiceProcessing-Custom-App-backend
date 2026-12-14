@@ -1,4 +1,5 @@
 import express from 'express';
+import { notImplementedRoutes } from './core/http/not-implemented.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -66,7 +67,8 @@ export const createApp = () => {
   // Public
   app.use('/api/docs', docsRoutes);
   app.use('/api/auth', authController);
-  app.use('/api/files', filesController);
+  // Signed file links: invoice / email attachments have no LATAM_V2 table yet -> 501 (see core/http/not-implemented.ts)
+  app.use('/api/files', notImplementedRoutes('File download'), filesController);
 
   // Authenticated
   app.use('/api/apps', authenticate, appsController);
@@ -76,9 +78,11 @@ export const createApp = () => {
   app.use('/api/lookups', authenticate, lookupsController);
   app.use('/api/master-data', authenticate, masterDataController);
   // Settings > SAP Configuration: viewing and changing integrations is admin only
-  app.use('/api/integrations', authenticate, requireAdmin, integrationsController);
+  // LATAM_V2 has no integration / sync-job tables yet -> 501
+  app.use('/api/integrations', authenticate, requireAdmin, notImplementedRoutes('Integrations (SAP / OnBase)'), integrationsController);
   // Settings > Email Configuration > Email Registration: registered mailboxes (admin only, D-011)
-  app.use('/api/mailboxes', authenticate, requireAdmin, mailboxesController);
+  // LATAM_V2 has no mailbox tables yet -> 501
+  app.use('/api/mailboxes', authenticate, requireAdmin, notImplementedRoutes('Email registration'), mailboxesController);
   // "Target application" dropdowns of the admin Settings screens (D-015)
   app.use('/api/app-modules', authenticate, requireAdmin, appModulesController);
 

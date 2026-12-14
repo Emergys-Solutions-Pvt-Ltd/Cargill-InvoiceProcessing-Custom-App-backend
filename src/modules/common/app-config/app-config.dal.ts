@@ -16,12 +16,12 @@ const toSettings = (r: AppSettingsResult): AppSettings => ({
 const toMember = ({ id, name, email, alias, team }: TeamMember): TeamMember => ({ id, name, email, alias, team });
 
 export const getSettings = async (moduleId: string): Promise<AppSettings> =>
-  toSettings(await callFunctionSingle<AppSettingsResult>('usp_app_settings_get', { p_module_id: moduleId }));
+  toSettings(await callFunctionSingle<AppSettingsResult>('LATAM_V2.usp_app_settings_get', { p_module_id: moduleId }));
 
 /** Fields left undefined keep their current value. */
 export const upsertSettings = async (moduleId: string, settings: Partial<AppSettings>, userId: string) =>
   toSettings(
-    await callFunctionSingle<AppSettingsResult>('usp_app_settings_save', {
+    await callFunctionSingle<AppSettingsResult>('LATAM_V2.usp_app_settings_save', {
       p_module_id: moduleId,
       p_enable_notifications: settings.enableNotifications ?? null,
       p_max_invoices_limit: settings.maxInvoicesLimit ?? null,
@@ -30,10 +30,10 @@ export const upsertSettings = async (moduleId: string, settings: Partial<AppSett
   );
 
 export const listTeams = async (): Promise<string[]> =>
-  (await callFunction<{ name: string }>('usp_team_list')).map((t) => t.name);
+  (await callFunction<{ name: string }>('LATAM_V2.usp_team_list')).map((t) => t.name);
 
 export const listMembers = async (moduleId: string, f: MemberFilters) => {
-  const rows = await callFunction<TeamMember & PageColumns>('usp_team_member_list', {
+  const rows = await callFunction<TeamMember & PageColumns>('LATAM_V2.usp_team_member_list', {
     p_module_id: moduleId,
     p_team: f.team,
     p_search: f.search || null,
@@ -49,7 +49,7 @@ export const addMember = async (
   member: { name: string; email: string; alias?: string; team: string },
 ): Promise<TeamMember> =>
   toMember(
-    await callFunctionSingle<TeamMember>('usp_team_member_add', {
+    await callFunctionSingle<TeamMember>('LATAM_V2.usp_team_member_add', {
       p_module_id: moduleId,
       p_name: member.name,
       p_email: member.email,
@@ -61,7 +61,7 @@ export const addMember = async (
 /** Ids belonging to another module are ignored; returns the number removed. */
 export const removeMembers = async (moduleId: string, ids: string[]): Promise<number> =>
   (
-    await callFunctionSingle<{ rows_affected: number }>('usp_team_member_remove', {
+    await callFunctionSingle<{ rows_affected: number }>('LATAM_V2.usp_team_member_remove', {
       p_module_id: moduleId,
       p_member_ids: ids,
     })

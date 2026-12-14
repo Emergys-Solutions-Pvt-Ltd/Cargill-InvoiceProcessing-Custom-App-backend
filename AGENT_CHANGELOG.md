@@ -26,6 +26,46 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-12-14 — Password sign-in uses the app_auth accounts again (Feature: latam-v2-migration)
+**Agent:** backend-agent · **Status:** Done · **Handoffs:** —
+
+### What changed
+- `src/modules/auth/users/users.dal.ts`: login lookup, last-login touch, the per-request session user check and the signed-in user's own preferences call `app_auth.usp_user_*`. The Users admin screen and everything else stay on LATAM_V2.
+- `src/core/db/procedures.ts`: `APP_AUTH_FUNCTIONS` whitelists exactly those 5 app_auth functions; any other app_auth name is still rejected.
+- `src/modules/auth/auth.service.ts`: the 501 "Password sign-in is not implemented yet" is removed (original bcrypt check restored).
+- `openapi.ts` note; `test/unit/procedures.test.ts` (+1 test, 217 total).
+
+### Why
+The user asked to keep logging in with the existing hard-coded accounts in app_auth while the rest runs on LATAM_V2.
+
+### Cross-repo impact
+- Users signed in this way have app_auth ids. LATAM_V2 rows they create carry that id in app_created_by; they are not in application_user (assignable-user lists, "created by" names).
+
+## 2026-12-10 — App moved to the single database schema "LATAM_V2" (Feature: latam-v2-migration)
+**Agent:** backend-agent · **Status:** Partial (no API regression run yet: LATAM_V2 has no users / invoices) · **Handoffs:** —
+
+### What changed
+- `src/core/db/procedures.ts` — every function is called as `"LATAM_V2".<fn>`; names are `usp_*` or `LATAM_V2.usp_*` (old schemas rejected).
+- `src/modules/common/apps/app-functions.ts` (new) — `appFunction(appSchema, name)` → `LATAM_V2.usp_<gp|sjo|rospbu>_<name>`; used by invoices / ccpp / sjo-fields DALs.
+- `src/core/http/not-implemented.ts` (new) — 501 "<feature> is not implemented yet." for features with no LATAM_V2 table:
+  attachments / PDFs, audit history, `/api/mailboxes`, app mailboxes, `/api/files`, `/api/integrations`, password login,
+  master-data states / cities / processes.
+- `src/core/db/record-id.ts` (new) — Salesforce-style ids (CCPP id).
+- Invoices schemas: status up to 255 chars and no default (each BU function chooses: GP / ROSPBU Pending, SJO Indexing); invoice code up to 255.
+- Lookups: `GET /api/lookups?appId=` passes the app (statuses / teams / vendors are per app now).
+- Master data: `currencies`, `applications` added; code / name up to 255.
+- `openapi.ts` updated (501s, lookups appId, status length, entity list). Unit tests 216 (added `latam-v2-names.test.ts`).
+
+### Why
+The DB team moved all tables to "LATAM_V2" (Salesforce mirror). See the database repo `postgres/latam_v2/README.md` and `mapping/*.md`.
+
+### Cross-repo impact
+- database: functions in `postgres/latam_v2/**`, deployed with `node postgres/tools/deploy-latam-v2.cjs`.
+- frontend: labels from the DB team's Excel; statuses loaded per app.
+
+### New env vars / dependencies / commands for the user
+None.
+
 ## 2026-12-10 — Report and view functions called in schema "LATAM_V2" (Feature: invoice-views)
 **Agent:** backend-agent · **Status:** Done · **Handoffs:** None
 

@@ -36,6 +36,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const findActiveAuthUserById = async (id: string): Promise<AuthUser | null> => {
   // Tokens issued before the switch to uuid keys carry an integer subject: treat them as signed out
   if (!UUID.test(id)) return null;
+  // signed-in users come from app_auth (password sign-in with the existing accounts)
   const [row] = await callFunction<UserResult>('app_auth.usp_user_get_by_id', { p_user_id: id, p_active_only: true });
   if (!row) return null;
   const { email, name, role, assignedApps } = toUser(row);
@@ -43,12 +44,13 @@ export const findActiveAuthUserById = async (id: string): Promise<AuthUser | nul
 };
 
 export const findUserById = async (id: string): Promise<UserListItem | null> => {
-  const [row] = await callFunction<UserResult>('app_auth.usp_user_get_by_id', { p_user_id: id, p_active_only: false });
+  const [row] = await callFunction<UserResult>('LATAM_V2.usp_user_get_by_id', { p_user_id: id, p_active_only: false });
   return row ? toUser(row) : null;
 };
 
 /** Login accepts either the short username ("admin") or the full email, case-insensitively. */
 export const findUserForLogin = async (login: string): Promise<LoginUserRecord | null> => {
+  // sign-in reads app_auth.users (it has the password hashes; LATAM_V2 application_user has none)
   const [row] = await callFunction<UserResult>('app_auth.usp_user_get_for_login', { p_login: login });
   return row ? { ...toUser(row), passwordHash: row.password_hash ?? null } : null;
 };
@@ -58,7 +60,7 @@ export const touchLastLogin = async (id: string) => {
 };
 
 export const listUsers = async (f: UserListFilters): Promise<Paginated<UserListItem>> => {
-  const rows = await callFunction<UserResult & PageColumns>('app_auth.usp_user_list', {
+  const rows = await callFunction<UserResult & PageColumns>('LATAM_V2.usp_user_list', {
     p_search: f.search || null,
     p_app_code: f.appFilter,
     p_role: f.roleFilter,
@@ -71,7 +73,7 @@ export const listUsers = async (f: UserListFilters): Promise<Paginated<UserListI
 /** Raises CA400 (unknown app code / unknown or inactive team) / CA409 (email or username taken). */
 export const createUser = async (input: CreateUserInput): Promise<UserListItem> =>
   toUser(
-    await callFunctionSingle<UserResult>('app_auth.usp_user_create', {
+    await callFunctionSingle<UserResult>('LATAM_V2.usp_user_create', {
       p_username: input.username,
       p_name: input.name,
       p_email: input.email,
@@ -86,7 +88,7 @@ export const createUser = async (input: CreateUserInput): Promise<UserListItem> 
 /** Raises CA404 when the user does not exist, CA400 for an unknown app code or inactive team, CA409 for a taken email. */
 export const updateUser = async (id: string, input: UpdateUserInput): Promise<UserListItem> =>
   toUser(
-    await callFunctionSingle<UserResult>('app_auth.usp_user_update', {
+    await callFunctionSingle<UserResult>('LATAM_V2.usp_user_update', {
       p_user_id: id,
       p_name: input.name ?? null,
       p_email: input.email ?? null,
@@ -100,7 +102,7 @@ export const updateUser = async (id: string, input: UpdateUserInput): Promise<Us
 
 /** Raises CA400 when deleting your own account, CA404 when the user does not exist. */
 export const deleteUser = async (id: string, deletedBy: string): Promise<void> => {
-  await callFunctionSingle('app_auth.usp_user_delete', { p_user_id: id, p_deleted_by: deletedBy });
+  await callFunctionSingle('LATAM_V2.usp_user_delete', { p_user_id: id, p_deleted_by: deletedBy });
 };
 
 /** The signed-in user's UI preferences. Raises CA404 when the user does not exist. */

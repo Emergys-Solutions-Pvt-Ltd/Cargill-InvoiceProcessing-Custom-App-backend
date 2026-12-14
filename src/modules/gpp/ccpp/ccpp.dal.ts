@@ -142,7 +142,7 @@ export const mapCcppResult = (r: CcppResult): CcppRow => ({
 
 /** GP Invoice Detail "CCPP" tab: all CCPP rows for an invoice. Raises CA404 when the invoice does not exist. */
 export const listCcpps = async (code: string): Promise<CcppRow[]> => {
-  const rows = await callFunction<CcppResult>('gpp.usp_ccpp_list', { p_invoice_code: code });
+  const rows = await callFunction<CcppResult>('LATAM_V2.usp_gp_ccpp_list', { p_invoice_code: code });
   return rows.map(mapCcppResult);
 };
 
@@ -153,7 +153,7 @@ export const listCcpps = async (code: string): Promise<CcppRow[]> => {
  */
 export const saveCcpp = async (code: string, userId: string, input: CcppInput, ccppId: string | null = null): Promise<CcppRow> =>
   mapCcppResult(
-    await callFunctionSingle<CcppResult>('gpp.usp_ccpp_save', {
+    await callFunctionSingle<CcppResult>('LATAM_V2.usp_gp_ccpp_save', {
       p_invoice_code: code,
       p_user_id: userId,
       p_product: input.product,

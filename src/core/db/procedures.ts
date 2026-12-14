@@ -1,25 +1,36 @@
 import { pool } from './pool.js';
 
 /**
- * Thin wrapper around the usp_* PostgreSQL functions (see database/postgres/<module>/procedures).
- * name: 'usp_x' (schema app, the common module) or '<schema>.usp_x' for a module schema
- * (app_auth, gpp, sjo, rospbu; LATAM_V2 = Reports tab and invoice list views, an upper-case schema the SQL quotes:
- * "LATAM_V2".usp_x). Arguments are passed with named notation (p_name => $n) so their order
- * does not matter. Each row has the shape of a udt_*_result type, with snake_case column names.
+ * Thin wrapper around the usp_* PostgreSQL functions (see database/postgres/latam_v2).
+ * Every function lives in the single schema "LATAM_V2" (the old schemas app, app_auth, gpp, sjo and rospbu are
+ * being dropped). name: 'usp_x' or 'LATAM_V2.usp_x'; the upper-case schema is quoted in the SQL ("LATAM_V2".usp_x).
+ * Exception: password sign-in still uses the old app_auth users (hard-coded test accounts), so the signed-in
+ * user's own lookups listed in APP_AUTH_FUNCTIONS may be called as 'app_auth.usp_x' - nothing else from app_auth.
+ * Arguments are passed with named notation (p_name => $n) so their order does not matter.
+ * Each row has the shape of a udt_*_result type, with snake_case column names.
  */
-const FUNCTION_NAME = /^(?:(app|app_auth|gpp|sjo|rospbu|LATAM_V2)\.)?usp_[a-z_]+$/;
+export const DB_SCHEMA = 'LATAM_V2';
+const FUNCTION_NAME = /^(?:LATAM_V2\.)?usp_[a-z_]+$/;
+/** Login / session / own-preferences functions still read from app_auth.users (see users.dal.ts). */
+export const APP_AUTH_FUNCTIONS = new Set([
+  'app_auth.usp_user_get_for_login',
+  'app_auth.usp_user_touch_last_login',
+  'app_auth.usp_user_get_by_id',
+  'app_auth.usp_user_preferences_get',
+  'app_auth.usp_user_preferences_update',
+]);
 const ARG_NAME = /^p_[a-z0-9_]+$/;
 
 /** Validated `SELECT * FROM <schema>.usp_x(p_a => $1, ...)` and its values (exported for the unit tests). */
 export const functionCall = (name: string, args: Record<string, unknown>) => {
-  if (!FUNCTION_NAME.test(name)) throw new Error(`Invalid function name: ${name}`);
+  if (!FUNCTION_NAME.test(name) && !APP_AUTH_FUNCTIONS.has(name)) throw new Error(`Invalid function name: ${name}`);
   const keys = Object.keys(args);
   for (const key of keys) if (!ARG_NAME.test(key)) throw new Error(`Invalid argument name: ${key}`);
 
   const argList = keys.map((key, i) => `${key} => $${i + 1}`).join(', ');
-  const [schema, fn] = name.includes('.') ? name.split('.') : ['app', name];
-  // whitelisted names only (above); an upper-case schema must be quoted or PostgreSQL folds it to lower case
-  const qualified = schema === schema.toLowerCase() ? `${schema}.${fn}` : `"${schema}".${fn}`;
+  const fn = name.includes('.') ? name.split('.')[1] : name;
+  // whitelisted names only (above); the upper-case schema must be quoted or PostgreSQL folds it to lower case
+  const qualified = APP_AUTH_FUNCTIONS.has(name) ? `app_auth.${fn}` : `"${DB_SCHEMA}".${fn}`;
   return { sql: `SELECT * FROM ${qualified}(${argList})`, values: keys.map((k) => args[k]) };
 };
 
@@ -39,7 +50,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * Runs one statement in a transaction with the session setting app.user_id = actorId (SET LOCAL semantics:
  * gone at COMMIT / ROLLBACK, so pooled connections never keep it). Database triggers read it to record who
- * made a change (the invoice Audit History, app.ufn_invoice_audit_trigger).
+ * made a change ("LATAM_V2".ufn_current_user_id: created-by / soft-delete columns).
  */
 export const queryAsActor = async (client: Queryable, actorId: string, sql: string, values: unknown[]) => {
   if (!UUID.test(actorId)) throw new Error('Invalid actor id');

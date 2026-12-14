@@ -7,7 +7,7 @@ import type { AttachmentRow } from '../attachments/attachments.models.js';
 /** Raw app-specific result columns (jsonb) keyed by column name. */
 export type InvoiceExtensionData = Record<string, unknown>;
 
-/** A code from app.statuses (Settings > Configuration > Statuses), e.g. 'Pending'. */
+/** A value of the BU's status picklist in LATAM_V2 (GP BMCRF_Status__c, SJO SJO_Estado__c, ROSPBU ROSPBU_Estado__c). */
 export type InvoiceStatus = string;
 
 export interface InvoiceRow {
@@ -132,7 +132,7 @@ export interface NewInvoice {
   invoice1a: string | null;
   invoice2a: string | null;
   amount: number | null;
-  status: InvoiceStatus;
+  status: InvoiceStatus | null;
   receptionDate: Date;
   emailReceptionDate: Date | null;
   assignedUserId: string | null;

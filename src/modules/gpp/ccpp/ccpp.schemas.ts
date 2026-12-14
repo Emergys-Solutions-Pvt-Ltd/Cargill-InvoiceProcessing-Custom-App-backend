@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordId } from '../../../core/db/record-id.js';
 
 // ---- Request validation for the GPP CCPP tab ----
 
@@ -69,4 +70,5 @@ export const ccppBody = z.object({
   fiscalZone: nullableStr(100),
 });
 
-export const ccppIdParam = z.object({ ccppId: z.uuid() });
+// CCPP rows live in "LATAM_V2".gp_ccpp: the id is a Salesforce / app record id (varchar 18), not a uuid
+export const ccppIdParam = z.object({ ccppId: recordId() });

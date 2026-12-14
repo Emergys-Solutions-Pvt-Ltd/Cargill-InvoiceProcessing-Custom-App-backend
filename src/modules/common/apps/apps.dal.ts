@@ -20,7 +20,7 @@ interface AppModuleResult {
 
 /** All active applications, or only `codes` when given (non-admin users). */
 export const listApplications = async (codes?: string[]): Promise<Application[]> => {
-  const rows = await callFunction<ApplicationResult>('usp_application_list', {
+  const rows = await callFunction<ApplicationResult>('LATAM_V2.usp_application_list', {
     p_codes: codes ?? [],
     p_filter_by_codes: codes !== undefined,
   });
@@ -40,10 +40,10 @@ const toAppModule = (row: AppModuleResult): AppModule => ({
 /** Active module of an active application, or null (unknown or inactive slug). */
 export const findModuleBySlug = async (slug: string): Promise<AppModule | null> => {
   if (!slug) return null;
-  const [row] = await callFunction<AppModuleResult>('usp_app_module_get_by_slug', { p_slug: slug });
+  const [row] = await callFunction<AppModuleResult>('LATAM_V2.usp_app_module_get_by_slug', { p_slug: slug });
   return row ? toAppModule(row) : null;
 };
 
 /** Active modules of active applications, ordered by application, then module name. */
 export const listAppModules = async (): Promise<AppModule[]> =>
-  (await callFunction<AppModuleResult>('usp_app_module_list')).map(toAppModule);
+  (await callFunction<AppModuleResult>('LATAM_V2.usp_app_module_list')).map(toAppModule);

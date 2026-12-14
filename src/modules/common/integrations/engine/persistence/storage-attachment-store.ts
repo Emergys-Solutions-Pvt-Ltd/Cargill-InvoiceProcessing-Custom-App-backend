@@ -1,4 +1,4 @@
-import { callFunction } from '../../../../../core/db/procedures.js';
+import { notImplemented } from '../../../../../core/http/not-implemented.js';
 import { findModuleBySlug } from '../../../apps/apps.dal.js';
 import type { AttachmentStorageService } from '../../../attachments/storage/attachment-storage.service.js';
 import type { SourceDocument } from '../core/contracts.js';
@@ -21,11 +21,10 @@ export class StorageAttachmentStore implements AttachmentStore {
 
   async withoutAttachment(moduleSlug: string, invoiceCodes: string[]): Promise<Set<string>> {
     if (invoiceCodes.length === 0) return new Set();
-    const appSchema = await appSchemaOf(moduleSlug);
-    const rows = await callFunction<{ code: string }>(`${appSchema}.usp_integration_invoices_without_attachment`, {
-      p_invoice_codes: invoiceCodes,
-    });
-    return new Set(rows.map((r) => r.code));
+    // LATAM_V2 has no attachment / integration tables yet (the old <app>.usp_integration_invoices_without_attachment
+    // is gone): integrations are switched off with 501 "... not implemented yet".
+    void moduleSlug;
+    throw notImplemented('Integrations (SAP / OnBase)');
   }
 
   async save(moduleSlug: string, invoiceCode: string, document: SourceDocument, sourceKey: string): Promise<void> {

@@ -6,6 +6,7 @@ import invoiceRoutes from '../invoices/invoices.controller.js';
 import invoiceViewRoutes from '../invoice-views/invoice-views.controller.js';
 import { applicationMailboxesRoutes, mailboxEmailsRoutes } from '../mailbox/mailbox-emails.controller.js';
 import reportRoutes from '../reports/reports.controller.js';
+import { notImplementedRoutes } from '../../../core/http/not-implemented.js';
 import type { AppModule } from './apps.models.js';
 import { listAssignableUsers, listVisibleApplications } from './apps.service.js';
 
@@ -30,7 +31,9 @@ router.use('/:appId/config', requireAppAccess, appConfigRoutes);
 // Reports tab: any user of the application (public reports + the user's own)
 router.use('/:appId/reports', requireAppAccess, reportRoutes);
 // Inbox (D-023): received emails of the application's mailboxes; any user of the application
-router.use('/:appId/mailbox-emails', requireAppAccess, mailboxEmailsRoutes);
-router.use('/:appId/mailboxes', requireAppAccess, applicationMailboxesRoutes);
+// LATAM_V2 has no mailbox tables yet: 501 "Email inbox is not implemented yet." (the routers stay for when it does)
+const INBOX_OFF = notImplementedRoutes('Email inbox');
+router.use('/:appId/mailbox-emails', requireAppAccess, INBOX_OFF, mailboxEmailsRoutes);
+router.use('/:appId/mailboxes', requireAppAccess, INBOX_OFF, applicationMailboxesRoutes);
 
 export default router;

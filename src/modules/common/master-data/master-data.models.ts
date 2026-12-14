@@ -8,7 +8,17 @@ export const MASTER_DATA_ENTITIES = [
   'statuses',
   'processes',
   'erp-systems',
+  'currencies',
+  // read-only parent of teams and statuses (LATAM_V2 keeps them per application)
+  'applications',
 ] as const;
+
+/** Lists of the old schema that LATAM_V2 has no table for: their routes answer 501 "not implemented yet". */
+export const MASTER_DATA_NOT_IMPLEMENTED: Partial<Record<MasterDataEntity, string>> = {
+  states: 'States',
+  cities: 'Cities',
+  processes: 'Processes',
+};
 
 export type MasterDataEntity = (typeof MASTER_DATA_ENTITIES)[number];
 

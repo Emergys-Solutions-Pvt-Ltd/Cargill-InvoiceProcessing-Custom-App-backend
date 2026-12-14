@@ -4,8 +4,8 @@ import { parseDateTime } from '../../../core/utils/format.js';
 
 // ---- Request validation for the common invoice endpoints (and helpers app modules reuse) ----
 
-// Status codes live in app.statuses; usp_invoice_create_batch validates them case-insensitively
-const statusSchema = z.string().trim().min(1).max(20);
+// A value of the BU's status picklist (LATAM_V2 picklist_value_master, up to 255 characters)
+const statusSchema = z.string().trim().min(1).max(255);
 
 const dateString = z.string().transform((value, ctx) => {
   const date = parseDateTime(value);
@@ -34,11 +34,12 @@ export const flag = z
 
 /** Fields every app's Create Invoice / Bulk Upload accepts. */
 export const createInvoiceCommonFields = {
-  id: z.string().trim().min(1).max(60).optional(),
+  id: z.string().trim().min(1).max(255).optional(),
   countryStation: z.string().trim().max(160).optional().nullable(),
   invoice1a: z.string().trim().max(30).optional().nullable(),
   invoice2a: z.string().trim().max(30).optional().nullable(),
-  status: statusSchema.default('Pending'),
+  // No default here: each BU's create function applies its own (GP / ROSPBU 'Pending', SJO 'Indexing' - LATAM_V2 picklists)
+  status: statusSchema.nullable().optional().transform((v) => v ?? null),
   receptionDate: dateString.optional(),
   emailReceptionDate: dateString.optional().nullable(),
   /** "Assign To" */
@@ -62,7 +63,8 @@ export interface CreateInvoiceInput {
   countryStation?: string | null;
   invoice1a?: string | null;
   invoice2a?: string | null;
-  status: string;
+  /** NULL = the BU's default status (chosen by its create function). */
+  status: string | null;
   receptionDate?: Date;
   emailReceptionDate?: Date | null;
   assignedUserId: string | null;
@@ -80,9 +82,11 @@ export const invoiceListQuery = z.object({
   ...paginationQuery,
 });
 
-export const invoiceCodeParam = z.object({ invoiceId: z.string().trim().min(1).max(60) });
+// invoiceId = the invoice "Name" in LATAM_V2 (varchar 255)
+export const invoiceCodeParam = z.object({ invoiceId: z.string().trim().min(1).max(255) });
 
-export const invoiceStatusBody = z.object({ status: z.string().trim().min(1).max(20) });
+// A value of the BU's status picklist (LATAM_V2 picklist_value_master, up to 255 characters); the DB function validates it
+export const invoiceStatusBody = z.object({ status: z.string().trim().min(1).max(255) });
 
 const nullableId = z.uuid().nullable().optional().transform((v) => v ?? null);
 

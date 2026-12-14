@@ -11,11 +11,18 @@ import {
   listMasterDataOptions,
   updateMasterDataItem,
 } from './master-data.service.js';
-import { MASTER_DATA_ENTITIES, STATUS_COLORS } from './master-data.models.js';
+import { MASTER_DATA_ENTITIES, MASTER_DATA_NOT_IMPLEMENTED, STATUS_COLORS } from './master-data.models.js';
+import { notImplemented } from '../../../core/http/not-implemented.js';
 
 // REST controller - mounted at /api/master-data - Settings > Configuration.
 // Dropdown options are readable by any signed-in user; the lists and all changes are admin only.
 const router = Router();
+
+// States, cities and processes have no LATAM_V2 table: say so instead of a database error
+router.use('/:entity', (req, _res, next) => {
+  const feature = MASTER_DATA_NOT_IMPLEMENTED[req.params.entity as keyof typeof MASTER_DATA_NOT_IMPLEMENTED];
+  next(feature ? notImplemented(feature) : undefined);
+});
 
 const entityParam = z.object({ entity: z.enum(MASTER_DATA_ENTITIES, { message: 'Unknown configuration list' }) });
 const itemParams = entityParam.extend({ id: z.uuid() });
@@ -30,8 +37,8 @@ const listQuery = z.object({
 });
 
 const itemBody = z.object({
-  code: z.string().trim().max(30).nullable().optional(),
-  name: z.string().trim().min(1).max(150),
+  code: z.string().trim().max(255).nullable().optional(),
+  name: z.string().trim().min(1).max(255),
   description: z.string().trim().max(500).nullable().optional(),
   parentId: z.uuid().nullable().optional(),
   color: z.enum(STATUS_COLORS).nullable().optional(),

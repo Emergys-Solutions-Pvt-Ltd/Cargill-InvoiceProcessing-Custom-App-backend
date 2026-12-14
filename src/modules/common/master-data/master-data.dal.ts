@@ -39,7 +39,7 @@ const toItem = (r: ItemResult): MasterDataItem => ({
 });
 
 export const listEntities = async (): Promise<MasterDataEntityDef[]> =>
-  (await callFunction<EntityResult>('usp_master_data_entities')).map((e) => ({
+  (await callFunction<EntityResult>('LATAM_V2.usp_master_data_entities')).map((e) => ({
     entity: e.entity,
     label: e.label,
     parentEntity: e.parent_entity,
@@ -48,7 +48,7 @@ export const listEntities = async (): Promise<MasterDataEntityDef[]> =>
   }));
 
 export const listItems = async (entity: MasterDataEntity, f: MasterDataFilters): Promise<Paginated<MasterDataItem>> => {
-  const rows = await callFunction<ItemResult & PageColumns>('usp_master_data_list', {
+  const rows = await callFunction<ItemResult & PageColumns>('LATAM_V2.usp_master_data_list', {
     p_entity: entity,
     p_search: f.search || null,
     p_parent_id: f.parentId ?? null,
@@ -62,7 +62,7 @@ export const listItems = async (entity: MasterDataEntity, f: MasterDataFilters):
 export const listOptions = async (entity: MasterDataEntity, parentId?: string): Promise<MasterDataOption[]> =>
   (
     await callFunction<{ id: string; code: string | null; name: string; parent_id: string | null; color: string | null }>(
-      'usp_master_data_options',
+      'LATAM_V2.usp_master_data_options',
       { p_entity: entity, p_parent_id: parentId ?? null },
     )
   ).map((o) => ({ id: o.id, code: o.code, name: o.name, parentId: o.parent_id, color: o.color }));
@@ -70,7 +70,7 @@ export const listOptions = async (entity: MasterDataEntity, parentId?: string): 
 /** Create when id is undefined. Raises CA400 (missing / invalid field), CA404, CA409 (duplicate). */
 export const saveItem = async (entity: MasterDataEntity, input: MasterDataInput, id?: string): Promise<MasterDataItem> =>
   toItem(
-    await callFunctionSingle<ItemResult>('usp_master_data_save', {
+    await callFunctionSingle<ItemResult>('LATAM_V2.usp_master_data_save', {
       p_entity: entity,
       p_id: id ?? null,
       p_code: input.code ?? null,

@@ -39,7 +39,7 @@ export const mapSjoFieldsResult = (r: SjoFieldsResult): SjoFieldsRow => ({
 
 /** Invoice Details "Save" of the SJO fields (insert or update). Raises CA400 (not SJO, missing / inactive value), CA404. */
 export const saveSjoFields = async (code: string, userId: string, input: SjoFieldsInput) => {
-  await callFunctionSingleAs(userId, 'sjo.usp_invoice_sjo_fields_save', {
+  await callFunctionSingleAs(userId, 'LATAM_V2.usp_sjo_invoice_sjo_fields_save', {
     p_invoice_code: code,
     p_updated_by: userId,
     p_country_id: input.countryId,
