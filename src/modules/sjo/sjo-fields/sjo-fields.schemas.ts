@@ -33,16 +33,3 @@ export const sjoCreateInvoiceSchema = z.object({
 });
 
 export type SjoCreateInvoiceInput = z.infer<typeof sjoCreateInvoiceSchema>;
-
-/** Invoice Details "Save" section `sjoFields` (omit it to leave the SJO fields unchanged). */
-export const sjoFieldsBody = z.object({
-  countryId: z.uuid(),
-  businessUnitId: z.uuid(),
-  erpSystemId: z.uuid(),
-  idFiscal: z.string().trim().min(1, 'Required').max(30),
-  abNumber: z.string().trim().max(30).nullable().optional().transform((v) => v || null),
-  abName: z.string().trim().max(255).nullable().optional().transform((v) => v || null),
-  flowTurnDown: z.boolean().default(false),
-  criticalVendor: z.boolean().default(false),
-  urgentInvoice: z.boolean().default(false),
-});

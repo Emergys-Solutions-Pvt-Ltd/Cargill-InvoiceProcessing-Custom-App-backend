@@ -199,11 +199,11 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | GET | `/apps/:appId/invoices/:invoiceId/pdf-attachment` | PDF preview | Primary PDF metadata |
 | PATCH | `/apps/:appId/invoices/:invoiceId/status` | – | **Deprecated** shim over the status engine: `{ status, expectedVersion? }`; 400 when the user's role / team / status does not allow it |
 | GET | `/apps/:appId/invoices/:invoiceId/audit-history` | Invoice Details "Audit History" | `{ data: [{ id, action, changedAt, user, changes: [{ field, oldValue, newValue }] }] }`, newest first; user null = system |
-| PUT | `/apps/:appId/invoices/:invoiceId/details` | Invoice Details "Save" | `{ processId, originCityId, destinationCityId, claimNumber, additionalInfo, assignedUserId }`; null clears |
+| PUT | `/apps/:appId/invoices/:invoiceId/details` | Invoice Details "Save" | **GP: a patch** of 46 whitelisted camelCase keys (`invoices.gp-fields.ts`), **SJO: a patch** of 25 (`invoices.sjo-fields.ts`, `sjo.usp_invoice_update_fields`; the old `sjoFields` section is gone), **ROSPBU: a patch** of 48 (`invoices.rospbu-fields.ts`, `rospbu.usp_invoice_update_fields`; the old ROSPBU body `{ processId, originCityId, destinationCityId, claimNumber, additionalInfo }` is gone), only keys sent change, optional `expectedVersion`; the database checks field access (Admin passes), REQUIRED and values: 400 `details.fieldErrors`, 409 stale |
 | POST | `/apps/:appId/invoices/:invoiceId/send-to-previous-team` | Invoice Details | **Deprecated** shim over the status engine: runs the user's PREVIOUS_TEAM option; 400 when there is none |
 | GET | `/apps/:appId/invoices/:invoiceId/workflow-options` | Status drop-down | `{ status, rowVersion, options: [{ transitionId, actionKind, actingRole, toStatus, toStatusName, toStage, nextTeamId, nextTeamName, guardCodes, requiresAssigneeRole, isCurrent }] }` for the signed-in user |
 | POST | `/apps/:appId/invoices/:invoiceId/transitions` | Status change | `{ transitionId \| toStatus, expectedVersion, payload? }`; the only way to move an invoice; 400 not allowed / value missing, 409 stale version |
-| GET | `/apps/:appId/invoices/:invoiceId/field-access` | Invoice Details | `screen` → `{ screen, fields: [{ fieldKey, access }] }` (EDITABLE / READ_ONLY / HIDDEN) |
+| GET | `/apps/:appId/invoices/:invoiceId/field-access` | Invoice Details | `screen` → `{ screen, admin, fields: [{ fieldKey (column, snake_case), access, isDefault }] }` (EDITABLE / READ_ONLY / HIDDEN / REQUIRED; GP and SJO invoice_details list every field, default HIDDEN = do not draw; `fieldKey` is the snake_case column for both: the screen camelCases it to get the save key); Admin = all listed EDITABLE, `admin: true` |
 | GET | `/apps/:appId/invoices/:invoiceId/status-history` | Invoice Details | `{ data: [...] }` every status / stage / team move, oldest first |
 | PUT | `/apps/:appId/invoices/:invoiceId/assignees/:roleCode` | Assign | `{ userId \| null }` (admin, or a non-ANY_USER role that holds the invoice; else 400) |
 | GET | `/apps/:appId/workflow/settings` | Workflow admin | `{ accessVersion, alwaysOfferCurrentStatus }` |
@@ -225,15 +225,21 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | PUT | `/apps/:appId/invoice-views/:viewId` | Edit View (creator only) | same body |
 | DELETE | `/apps/:appId/invoice-views/:viewId` | Delete View (creator only) | |
 | POST | `/apps/:appId/invoice-views/run` | Invoice list page through a view | `{ viewId?, search?, sortBy?, sortDir?, page?, limit? }` → run (`columns`, `data`, paging) |
-| GET | `/apps/:appId/reports` | Reports list (public + own) | `search`, `ownership` (all\|mine\|public), `type` (all\|recently-viewed\|recently-created\|subscribed), `page`, `limit` → paged reports |
-| POST | `/apps/:appId/reports` | Builder Save (new) / Save As | `{ name, description?, isPublic?, reportType (invoices\|invoice-history), definition }` |
-| GET | `/apps/:appId/reports/fields` | Builder Fields panel | `type` → `{ data: [{ key, label, type, group }] }` |
-| POST | `/apps/:appId/reports/preview` | Builder Preview (unsaved) | `{ reportType, definition, page?, limit? }` → run |
+| GET | `/apps/:appId/reports` | Reports list (own, public, folders) | `search`, `ownership`, `type`, `folderId`, `page`, `limit` → paged reports (`folderId`, `folderName`, `canEdit`) |
+| POST | `/apps/:appId/reports` | Builder Save (new) / Save As | `{ name, description?, isPublic?, reportType (invoices\|invoice-history\|gp-po-lines\|gp-po-imputation), definition (v2), folderId? }` |
+| GET | `/apps/:appId/reports/entries` | The app's "Report" button choices (Malt rule in the DB) | `{ data: [{ key, label, kind, reportId, reportName, folderId }] }` |
+| GET | `/apps/:appId/reports/ranges` | Time frame ranges (`lang` en\|es) (68, fiscal incl.; from / to for the user's week start) | `{ data: [{ key, label, needsN, fixedN, needsDates, group, from, to }] }` |
+| GET | `/apps/:appId/reports/options` | Run-page lists of a kind: Date Field, Range, Show, Format, Summarize by, summaries, week start; labels in `lang` (en\|es, default the user's language) | `type`, `lang` → `{ data: { dateFields, ranges, showOptions, groupFields, summaryFields, weekStart, fiscalYearStartMonth } }` |
+| GET / PUT | `/apps/:appId/reports/settings[/:key]` | Report settings (fiscal year start, week starts); PUT Admin | `{ value }` |
+| GET / POST | `/apps/:appId/reports/folders` | Folders / new folder (Admin) | `{ name, description?, sortOrder?, shares? }` |
+| PUT / DELETE | `/apps/:appId/reports/folders/:folderId` | Rename, re-share / delete an empty folder (Admin) | |
+| GET | `/apps/:appId/reports/fields` | Builder Fields panel | `type` (4 kinds) → `{ data: [{ key, label, type, group }] }` |
+| POST | `/apps/:appId/reports/preview` | Builder Preview (unsaved) | `{ reportType, definition, overrides?, page?, limit? }` → run |
 | GET | `/apps/:appId/reports/:reportId` | Report details (records the view) | report |
-| PUT | `/apps/:appId/reports/:reportId` | Save (creator only) | `{ name, description?, isPublic?, definition }` |
-| DELETE | `/apps/:appId/reports/:reportId` | Delete (creator only) | |
-| POST | `/apps/:appId/reports/:reportId/run` | Results, one page | `{ definition? (unsaved changes), page?, limit? }` → `{ columns, groupBy, groups, data, totalItems, ... }` |
-| POST | `/apps/:appId/reports/:reportId/export` | Export Details | `{ definition? }` → CSV (≤ 20,000 rows) |
+| PUT | `/apps/:appId/reports/:reportId` | Save (creator, Admin or folder editor); `folderId` moves it | `{ name, description?, isPublic?, definition, folderId? }` |
+| DELETE | `/apps/:appId/reports/:reportId` | Delete (same rights) | |
+| POST | `/apps/:appId/reports/:reportId/run` | Results, one page, with groups / summaries | `{ overrides? (unsaved run-page changes), definition?, page?, limit? }` → `{ columns, data, groupings, groupHeaders, grandTotal, options, totalItems, ... }` |
+| POST | `/apps/:appId/reports/:reportId/export` | Export Details, all rows | `{ format (csv\|xlsx), overrides?, definition? }` → file (≤ 200,000 rows) |
 | PUT | `/apps/:appId/reports/:reportId/subscription` | Subscribe / Unsubscribe | `{ subscribed }` |
 | GET | `/users` | Settings / UAM (admin) | `search`, `appFilter`, `roleFilter`, `page`, `limit` |
 | GET | `/users/:id` | Settings | |
@@ -266,6 +272,14 @@ Invoice `status` values are the codes configured under Statuses.
 
 `maxInvoicesLimit` is enforced as a per-module daily cap on manual invoice creation (Create / Bulk
 Upload); SAP synchronization is not limited by it.
+
+### Loading saved report definitions
+
+`npm run reports:import -- [--dry-run] [--dir <folder>] [--app GP] [--folder "GP Reports"] [--owner admin] [--skip-existing] [--private]` creates / updates saved reports from
+`../shared/project-details/report-defs-gp/*.json` through the reports service (same validation and database functions as the UI; no SQL), owned by an Admin user, in the report folder.
+Reports are public (visible to every user of the module, like the Salesforce folders shared View with everyone; `--private` opts out). Re-runnable (found by name; updated when the definition or visibility differs; `--skip-existing` keeps definitions but still fixes visibility / folder). A title used twice becomes `<name> (2)`. `--dry-run` validates every file (schema + a 1-row run) and writes nothing.
+Reports belong to one app module: `--app` is the module slug the UI uses (default `GP`, "General Payments"; `gp-tool` / `gpp` are other modules with their own reports).
+It uses the DB_* variables of the API: run it against a LOCAL database only.
 
 ## Frontend
 

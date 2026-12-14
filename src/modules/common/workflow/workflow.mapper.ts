@@ -28,7 +28,16 @@ export const toHistoryDto = (h: StatusHistoryEntry) => ({ ...h, createdAt: toIso
 
 export const toOptionsDto = (status: string, rowVersion: number, options: WorkflowOption[]) => ({ status, rowVersion, options });
 
-export const toFieldAccessDto = (screen: string, fields: FieldAccessEntry[]) => ({ screen, fields });
+/**
+ * Field access for the signed-in user. The app role Admin passes everything (the database does not handle Admin):
+ * every listed field comes back EDITABLE with `admin: true`; a field the database does not list is still absent (an Admin
+ * form should treat the screen's own field list as editable). A non-Admin gets the database result unchanged.
+ */
+export const toFieldAccessDto = (screen: string, fields: FieldAccessEntry[], isAdmin = false) => ({
+  screen,
+  admin: isAdmin,
+  fields: isAdmin ? fields.map((f) => ({ ...f, access: 'EDITABLE', isDefault: false })) : fields,
+});
 
 /** The invoice is addressed by its code in the API; the uuid stays inside the server. */
 export const toTransitionDto = ({ invoiceCode, invoiceId: _invoiceId, ...rest }: TransitionResult) => ({ id: invoiceCode, ...rest });

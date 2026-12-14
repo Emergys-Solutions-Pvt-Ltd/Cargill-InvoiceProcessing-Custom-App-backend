@@ -1,5 +1,3 @@
-import { saveSjoFields } from './sjo-fields.dal.js';
-import type { SjoFieldsInput } from './sjo-fields.models.js';
 import type { SjoCreateInvoiceInput } from './sjo-fields.schemas.js';
 
 // ---- Business rules of the SJO invoice fields ----
@@ -19,7 +17,3 @@ export const sjoCreateColumns = (input: SjoCreateInvoiceInput): Record<string, u
   critical_vendor: input.criticalVendor,
   urgent_invoice: input.urgentInvoice,
 });
-
-/** Invoice Details "Save" of the SJO fields; the function rejects non-SJO invoices and inactive values (CA400). */
-export const saveInvoiceSjoFields = (invoiceCode: string, userId: string, input: SjoFieldsInput) =>
-  saveSjoFields(invoiceCode, userId, input);

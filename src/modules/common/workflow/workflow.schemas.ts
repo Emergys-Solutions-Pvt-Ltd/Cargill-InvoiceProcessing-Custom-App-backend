@@ -115,7 +115,12 @@ export const fieldAccessCreateBody = z.object({
   fieldKey: z.string().trim().min(1).max(100),
   roleId: nullableUuid.optional(),
   stateId: nullableUuid.optional(),
-  access: z.enum(['EDITABLE', 'READ_ONLY', 'HIDDEN']),
+  access: z.enum(['EDITABLE', 'READ_ONLY', 'HIDDEN', 'REQUIRED']),
+  /** Keys are checked loosely here (an object, or null = always); the database validates keys and values. */
+  condition: z.record(z.string(), z.unknown()).nullable().optional(),
+  source: z.string().trim().min(1).max(20).optional(),
+  sourceNote: z.string().trim().max(1000).nullable().optional(),
+  isProvisional: z.boolean().optional(),
   sourceRef: z.string().trim().max(100).nullable().optional(),
   isActive: z.boolean().optional(),
 });
@@ -126,6 +131,8 @@ export const fieldAccessListQuery = z.object({
   fieldKey: z.string().trim().max(100).optional(),
   roleId: uuid.optional(),
   stateId: uuid.optional(),
+  source: z.string().trim().max(20).optional(),
+  isProvisional: bool.optional(),
   includeInactive: bool.default(false),
   ...optionalPaging,
 });

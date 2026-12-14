@@ -2,6 +2,9 @@
  * OpenAPI 3 description of the REST API, served by Swagger UI at /api/docs and as JSON at
  * /api/docs/openapi.json (?download=1 for a file). Keep in sync with the *.controller.ts files.
  */
+import { ROSPBU_SAVE_FIELDS } from '../../modules/common/invoices/invoices.rospbu-fields.js';
+import { SJO_SAVE_FIELDS } from '../../modules/common/invoices/invoices.sjo-fields.js';
+import { GP_SAVE_FIELDS } from '../../modules/common/invoices/invoices.gp-fields.js';
 import { integrationPaths, integrationSchemas, integrationTag } from './openapi.integrations.js';
 import { workflowPaths, workflowSchemas, workflowTags } from './openapi.workflow.js';
 
@@ -51,7 +54,7 @@ export const openApiDocument = {
     { name: 'Apps', description: 'Dashboard / menu' },
     { name: 'Invoices', description: 'Invoices grid, Create Invoice, Bulk Upload, Invoice Detail' },
     { name: 'Invoice views', description: 'App > Invoices "View" filter: saved column + filter sets of the invoice list (built-in "All Invoices", the user\'s own, public ones), and the list itself' },
-    { name: 'Reports', description: 'App > Reports tab: saved reports (public ones and the user\'s own), report builder (fields, preview), results, export, subscriptions' },
+    { name: 'Reports', description: 'App > Reports tab and report builder: saved reports (own, public, folders), report entries (Report button), builder (kinds, fields, ranges, preview), run page (run-time overrides, groups, summaries), export CSV / Excel, folders, subscriptions' },
     { name: 'Files', description: 'Signed attachment downloads (no bearer token)' },
     { name: 'App Config', description: 'Admin Configuration screen (admin only)' },
     { name: 'Users', description: 'Settings / User Access Management (admin only)' },
@@ -191,7 +194,7 @@ export const openApiDocument = {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
       get: {
         tags: ['Invoices'], summary: 'Invoice Detail (header, attachments, line items, app fields)',
-        description: 'Every app has its own invoice table; invoice ids are unique per app, so the app is part of the path. GPP adds ccpps / sfFields, SJO sjoFields.',
+        description: 'Every app has its own invoice table; invoice ids are unique per app, so the app is part of the path. GPP adds ccpps / sfFields, SJO sjoFields / sjoDetails, ROSPBU rospbuFields / rospbuDetails. On GP / SJO / ROSPBU the DETAIL (and the Details save response) returns null for every catalog field that GET .../field-access resolves to HIDDEN for the signed-in user (keys kept; Admin sees all; status is never masked); the lists are not masked.',
         responses: { 200: json(ref('InvoiceDetail')), ...errors(401, 403, 404) },
       },
     },
@@ -250,7 +253,7 @@ export const openApiDocument = {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { $ref: '#/components/parameters/InvoiceId' }],
       put: {
         tags: ['Invoices'], summary: 'Save the Super User fields of the Invoice Details page',
-        description: 'Send every field; null clears a dropdown ("--None--"). assignedUserId is no longer accepted here (400): assigning is PUT .../assignees/{roleCode}; the stored assignee is kept.',
+        description: 'GP (46 keys), ROSPBU (62 keys: additionalInfo, advanceNumber, advancePayment, amount, approverId, authorizationCode, bpNumber, branchPlant, buUserId, businessUnitId, cantidad, centroEmisor, codigoImputacion, codingUserId, containsVat, controlCode, countryId, cuit, currencyCode, discountAmount, documentType, dueDate, erpSystemId, exceptionCategory, exceptionComment, exemptAmount, filial, flowTurnDown, generalComment, instrumentoPago, invoiceDate, np, nroAr, nroRemito, numeroDocumento, numeroLiquidacion, pendingExceptionComment, poNumber, processId, producto, rejectReason, rejectionCategory, retencion, secondInvoiceNumber, subProcess, timbrado, tipoOperacion, urgent, ofNumber, ofApprover1Id..ofApprover10Id, benefAlternativo, benefAlternativoName, paymentTerm; the old ROSPBU body processId / originCityId / destinationCityId / claimNumber / additionalInfo is replaced) and SJO (25 keys: amount, buUserId, businessUnitId, codingUserId, countryId, currencyCode, documentType, erpSystemId, exceptionCategory, exceptionComment, flowTurnDown, generalComment, idFiscal, invoiceDate, ofNumber, pendingExceptionComment, processId, rejectReason, rejectionCategory, secondInvoiceNumber, subProcess, abNumber, abName, criticalVendor, urgentInvoice): a PATCH - only the keys sent are changed, null clears, any other key is 400 (the old SJO `sjoFields` section is gone). The database checks the field-access rules of the signed-in user (GET .../field-access; an Admin passes): a changed field that is not EDITABLE / REQUIRED for the user, a REQUIRED field sent empty, or a bad value -> 400 { message, details: { formErrors: [], fieldErrors: { <camelCase key>: reason } } } and nothing is saved. A value equal to the stored one is not an edit; nothing changed = 200 without a version bump. expectedVersion (optional, the rowVersion you read) -> 409 when the invoice changed. cuit re-points the vendor to the existing vendor with that CUIT. status is not accepted (use POST .../transitions); assignedUserId is not accepted (400): assigning is PUT .../assignees/{roleCode}.',
         requestBody: body(ref('InvoiceDetailsInput')),
         responses: {
           200: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('InvoiceDetail') } }),
@@ -316,13 +319,14 @@ export const openApiDocument = {
     '/apps/{appId}/reports': {
       parameters: [{ $ref: '#/components/parameters/AppId' }],
       get: {
-        tags: ['Reports'], summary: 'Reports list - the app\'s public reports and the user\'s own',
+        tags: ['Reports'], summary: 'Reports list - the user\'s own reports, public ones and those of folders the user may open',
         description: 'Newest first; type=recently-viewed is ordered by the user\'s last view. The two "recently" types cover the last 30 days. '
           + 'List rows have definition = null.',
         parameters: [
           { $ref: '#/components/parameters/Search' },
           { name: 'ownership', in: 'query', schema: { type: 'string', enum: ['all', 'mine', 'public'], default: 'all' }, description: 'mine = created by the user; public = public reports (incl. the user\'s public ones)' },
           { name: 'type', in: 'query', schema: { type: 'string', enum: ['all', 'recently-viewed', 'recently-created', 'subscribed'], default: 'all' } },
+          { name: 'folderId', in: 'query', schema: { type: 'string', format: 'uuid' }, description: 'Only the reports of this folder (GET .../reports/folders)' },
           { $ref: '#/components/parameters/Page' },
           { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 10 } },
         ],
@@ -331,7 +335,8 @@ export const openApiDocument = {
       post: {
         tags: ['Reports'], summary: 'Report builder "Save" of a new report, and "Save As" - created by the signed-in user',
         description: 'The definition is checked against the app\'s field catalog (GET .../reports/fields) -> 400 with a message. '
-          + 'Names are unique per app (case-insensitive) -> 409.',
+          + 'Names are unique per app (case-insensitive) -> 409. **Save As** = POST the (changed) definition of another report under a new name. '
+          + 'PO kinds exist for GP only (400 otherwise).',
         requestBody: body({
           type: 'object', required: ['name', 'reportType', 'definition'],
           properties: {
@@ -340,6 +345,7 @@ export const openApiDocument = {
             isPublic: { type: 'boolean', default: false },
             reportType: ref('ReportKind'),
             definition: ref('ReportDefinition'),
+            folderId: { type: 'string', format: 'uuid', nullable: true, description: 'Put the report in a folder (visibility then follows the folder\'s sharing)' },
           },
         }),
         responses: { 201: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('Report') } }, 'Created'), ...errors(400, 401, 403, 404, 409) },
@@ -396,13 +402,93 @@ export const openApiDocument = {
         },
       },
     },
+    '/apps/{appId}/reports/entries': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Reports'], summary: 'What the app\'s "Report" button offers the signed-in user',
+        description: 'GP: Invoice, PO and History entries (kind report); the Boortmalt variants of Invoice / PO are chosen by the database from the user\'s team and user-group membership (data, not code). '
+          + 'A user without a GP team only gets Invoice. SJO / ROSPBU: one REPORTS entry of kind folder. reportId is null while the named report does not exist yet (reportName says which): hide or disable the entry.',
+        responses: { 200: json({ type: 'object', properties: { data: { type: 'array', items: ref('ReportEntry') } } }), ...errors(401, 403, 404) },
+      },
+    },
+    '/apps/{appId}/reports/ranges': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Reports'], summary: 'Time frame ranges (Range list) of the builder and the run page',
+        parameters: [{ name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'es'] }, description: 'Language of the labels (Range, Show, Format). Left out = the signed-in user\'s saved language preference (en | es), else en. Codes never change.' }],
+        description: 'Salesforce style list (68 ranges incl. fiscal ones), grouped by `group`; labels in `lang` (en | es, default the user\'s language preference). key goes into definition.range / overrides.range. needsN: also send rangeN (1-1000); '
+          + 'fixedN (e.g. "Previous 2 FY" = key n-fiscal-years-ago): send rangeN = fixedN; needsDates (custom): also send from / to. from / to = the range today for the signed-in user\'s week start '
+          + '(null for all-time, custom, and ranges that need n). Labels are English. The same list is inside GET .../reports/options.',
+        responses: { 200: json({ type: 'object', properties: { data: { type: 'array', items: ref('ReportRange') } } }), ...errors(401, 403) },
+      },
+    },
+    '/apps/{appId}/reports/options': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Reports'], summary: 'Run-page / builder lists for one report kind: Date Field, Range, Show, Summarize by, summaries, week start',
+        description: 'The UI must not guess these. dateFields = every date / datetime field of the kind (definition.dateField); ranges = as GET .../reports/ranges; '
+          + 'showOptions = all / mine with the labels "All GP invoice" / "My GP invoice" (history, PO kinds have their own labels; "mine" = invoices assigned to the user, history rows changed by the user, PO rows created by the user); '
+          + 'groupFields = "Summarize information by" (text, picklist, date, lookup, checkbox; no number / long text), date fields carry `granularities`; summaryFields = number fields with their aggregates; '
+          + 'weekStart (0 Sunday ... 6) follows the user\'s language preference (en Sunday, es Monday); fiscalYearStartMonth (1-12, default 1). '
+          + '**Language**: Range labels (and their `group`), Show labels and the report formats come back in `lang` (en | es; default = the user\'s saved language, else en), '
+          + 'e.g. es: "Todo el tiempo", "Mes actual", "Últimos 30 días", "Personalizado", "Todas las facturas GP", "Resumen". Field labels (dateFields / groupFields / summaryFields) are the catalog\'s: translate them by key in the UI as for GET .../reports/fields. '
+          + 'A filter with unlocked = true and an empty value is a run-page PROMPT: skipped until a value is sent in overrides.filters.<id>.value (a locked filter with an empty value -> 400).',
+        parameters: [{ name: 'type', in: 'query', schema: ref('ReportKind'), description: 'Default invoices' }, { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'es'] }, description: 'Language of the labels (Range, Show, Format). Left out = the signed-in user\'s saved language preference (en | es), else en. Codes never change.' }],
+        responses: { 200: json({ type: 'object', properties: { data: ref('ReportOptions') } }), ...errors(400, 401, 403, 404) },
+      },
+    },
+    '/apps/{appId}/reports/settings': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Reports'], summary: 'Report settings: fiscal year start month, week starts',
+        responses: { 200: json({ type: 'object', properties: { data: { type: 'array', items: ref('ReportSetting') } } }), ...errors(401, 403) },
+      },
+    },
+    '/apps/{appId}/reports/settings/{key}': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }, { name: 'key', in: 'path', required: true, schema: { type: 'string', example: 'fiscal_year_start_month' }, description: 'fiscal_year_start_month (1-12) | default_week_start (0-6) | week_start.<language> (0-6)' }],
+      put: {
+        tags: ['Reports'], summary: 'Change a report setting (Admin users only)',
+        description: 'A non-Admin -> 409 (checked in the database); unknown key or value out of range -> 400. There is no admin screen planned yet.',
+        requestBody: body({ type: 'object', required: ['value'], properties: { value: { type: 'string', example: '4' } } }),
+        responses: { 200: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('ReportSetting') } }), ...errors(400, 401, 403, 409) },
+      },
+    },
+    '/apps/{appId}/reports/folders': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Reports'], summary: 'Report folders of the app the user may open',
+        description: 'access = the user\'s access (edit | view); reportCount = reports of the folder the user can see; shares = who the folder is shared with.',
+        responses: { 200: json({ type: 'object', properties: { data: { type: 'array', items: ref('ReportFolder') } } }), ...errors(401, 403, 404) },
+      },
+      post: {
+        tags: ['Reports'], summary: 'New report folder with its sharing rules (Admin users only)',
+        description: 'A non-Admin -> 409 (checked in the database). A folder name is unique per app -> 409.',
+        requestBody: body(ref('ReportFolderInput')),
+        responses: { 201: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('ReportFolder') } }, 'Created'), ...errors(400, 401, 403, 404, 409) },
+      },
+    },
+    '/apps/{appId}/reports/folders/{folderId}': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }, { name: 'folderId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+      put: {
+        tags: ['Reports'], summary: 'Rename / re-share a folder (Admin users only)',
+        description: 'shares given = replace all the shares; shares left out = unchanged.',
+        requestBody: body(ref('ReportFolderInput')),
+        responses: { 200: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('ReportFolder') } }), ...errors(400, 401, 403, 404, 409) },
+      },
+      delete: {
+        tags: ['Reports'], summary: 'Delete an empty folder (Admin users only)',
+        description: '409 while the folder still has reports. Move or delete them first (PUT a report with another folderId).',
+        responses: { 200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } } }), ...errors(400, 401, 403, 404, 409) },
+      },
+    },
     '/apps/{appId}/reports/fields': {
       parameters: [{ $ref: '#/components/parameters/AppId' }],
       get: {
         tags: ['Reports'], summary: 'Report builder Fields panel - what a report of the type can show, filter, group and sort by',
         description: 'group: history (invoice-history only: Edit Date, Edited By, Field / Event, Old Value, New Value, Action), invoice (every app), '
-          + 'app (this app\'s own invoice columns). Labels are English; the UI translates the shared ones.',
-        parameters: [{ name: 'type', in: 'query', schema: { type: 'string', enum: ['invoices', 'invoice-history'], default: 'invoices' } }],
+          + 'app (this app\'s own invoice columns); the PO kinds add po / imputation groups. Every kind also has record_id, owner_name / owner_alias, created_by_alias / updated_by_alias '
+          + '(and stage for GP); every date field can be the time frame field. Labels are English; the UI translates the shared ones. gp-po-lines / gp-po-imputation: GP only (400 otherwise).',
+        parameters: [{ name: 'type', in: 'query', schema: ref('ReportKind'), description: 'Default invoices' }],
         responses: {
           200: json({ type: 'object', properties: { data: { type: 'array', items: ref('ReportField') } } }),
           ...errors(400, 401, 403, 404),
@@ -416,7 +502,7 @@ export const openApiDocument = {
         requestBody: body({
           type: 'object', required: ['reportType', 'definition'],
           properties: {
-            reportType: ref('ReportKind'), definition: ref('ReportDefinition'),
+            reportType: ref('ReportKind'), definition: ref('ReportDefinition'), overrides: ref('RunOverrides'),
             page: { type: 'integer', minimum: 1, default: 1 }, limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
           },
         }),
@@ -431,19 +517,21 @@ export const openApiDocument = {
         responses: { 200: json(ref('Report')), ...errors(400, 401, 403, 404) },
       },
       put: {
-        tags: ['Reports'], summary: 'Save a report (creator only; the type does not change)',
-        description: '409 when the user is not the creator (use Save As = POST) or the name is used by another report of the app.',
+        tags: ['Reports'], summary: 'Save a report (creator, Admin or a folder editor; the type does not change)',
+        description: '409 when the user may not edit it (canEdit = false: use Save As = POST) or the name is used by another report of the app. '
+          + 'folderId: uuid = move into that folder, null = out of any folder, left out = unchanged. 404 when the report is no longer visible to the user after the move.',
         requestBody: body({
           type: 'object', required: ['name', 'definition'],
           properties: {
             name: { type: 'string', maxLength: 200 }, description: { type: 'string', maxLength: 1000 },
             isPublic: { type: 'boolean', default: false }, definition: ref('ReportDefinition'),
+            folderId: { type: 'string', format: 'uuid', nullable: true },
           },
         }),
         responses: { 200: json({ type: 'object', properties: { message: { type: 'string' }, data: ref('Report') } }), ...errors(400, 401, 403, 404, 409) },
       },
       delete: {
-        tags: ['Reports'], summary: 'Delete a report (creator only; its views and subscriptions go with it)',
+        tags: ['Reports'], summary: 'Delete a report (creator, Admin or a folder editor; its views and subscriptions go with it)',
         responses: {
           200: json({ type: 'object', properties: { message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } } }),
           ...errors(400, 401, 403, 404, 409),
@@ -453,12 +541,16 @@ export const openApiDocument = {
     '/apps/{appId}/reports/{reportId}/run': {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { name: 'reportId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
       post: {
-        tags: ['Reports'], summary: 'Report results - one page (records the view)',
-        description: 'definition: options changed on the details page and not saved (Show, time frame, grouping, sort, filters, columns); '
-          + 'each key given replaces the saved one.',
+        tags: ['Reports'], summary: 'Report results - one page, with group headers, summaries and the grand total (records the view)',
+        description: '**overrides** = what the run page changes without saving: values / operators of UNLOCKED filters (key = filter id or 1-based position; a locked one -> 400), '
+          + 'extra filters (AND), Show, time frame (range / rangeN / from / to / dateField), "Summarize by" (groupings), Show Details, subtotals, grand total, format, sort. '
+          + '`definition` (partial, each key replaces the saved one, also columns) is the older way and still works. Unknown keys -> 400. '
+          + 'Grouped runs: `groupHeaders` cover the whole result (all level-1 headers, then level-2 headers, in display order); nest by `path`: a row belongs to the header whose path equals its `__g1` (, `__g2`). '
+          + '`data` holds only the page of detail rows (empty when Show Details is off); `totalItems` counts detail rows of the whole result.',
         requestBody: body({
           type: 'object',
           properties: {
+            overrides: ref('RunOverrides'),
             definition: { allOf: [ref('ReportDefinition')], description: 'Partial: only the changed keys' },
             page: { type: 'integer', minimum: 1, default: 1 }, limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
           },
@@ -469,10 +561,20 @@ export const openApiDocument = {
     '/apps/{appId}/reports/{reportId}/export': {
       parameters: [{ $ref: '#/components/parameters/AppId' }, { name: 'reportId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
       post: {
-        tags: ['Reports'], summary: 'Export Details - CSV of the whole result (up to 20,000 rows)',
-        description: 'UTF-8 with BOM, header = column labels (the group field first when grouped). Header X-Report-Truncated: true when rows were left out.',
-        requestBody: body({ type: 'object', properties: { definition: { allOf: [ref('ReportDefinition')], description: 'Partial: unsaved option changes' } } }),
-        responses: { 200: { description: 'CSV file', content: { 'text/csv': { schema: { type: 'string' } } } }, ...errors(400, 401, 403, 404) },
+        tags: ['Reports'], summary: 'Export Details - every row of the result as CSV or Excel (up to 200,000 rows)',
+        description: 'Same columns, groups, summaries and grand total as the run (send the same overrides). Not paged. '
+          + 'Ungrouped: header of column labels + rows. Grouped: a leading "Group" column; one row per group ("Status: Approved (2)", with the column summaries when subtotals are on), '
+          + 'its detail rows (unless Show Details is off), and a Grand total row. CSV: UTF-8 with BOM, CRLF. Excel: .xlsx, numbers as numbers, bold header / group rows. '
+          + 'Header X-Report-Truncated: true when rows were left out.',
+        requestBody: body({ type: 'object', properties: {
+          format: { type: 'string', enum: ['csv', 'xlsx'], default: 'csv' },
+          overrides: ref('RunOverrides'),
+          definition: { allOf: [ref('ReportDefinition')], description: 'Partial: unsaved option changes' },
+        } }),
+        responses: {
+          200: { description: 'The file', content: { 'text/csv': { schema: { type: 'string' } }, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { schema: { type: 'string', format: 'binary' } } } },
+          ...errors(400, 401, 403, 404),
+        },
       },
     },
     '/apps/{appId}/reports/{reportId}/subscription': {
@@ -855,6 +957,8 @@ export const openApiDocument = {
           pdfAttachment: ref('PdfAttachment'),
           assignedUser: ref('NamedRef'),
           sjoFields: ref('SjoFields'),
+          sjoDetails: ref('SjoDetails'),
+          rospbuDetails: ref('RospbuDetails'),
         },
       },
       LookupRef: {
@@ -870,6 +974,34 @@ export const openApiDocument = {
           abName: { ...nullableString, example: 'CITIBANK NA' },
           flowTurnDown: { type: 'boolean' }, criticalVendor: { type: 'boolean' }, urgentInvoice: { type: 'boolean' },
           updatedAt: { ...nullableString, format: 'date-time' },
+        },
+      },
+      SjoDetails: {
+        type: 'object', nullable: true, description: 'SJO detail values (invoice detail only, not in the list; read-only: save with the field-access PATCH). All keys always present, null when empty; null for GP / ROSPBU invoices',
+        properties: {
+          documentType: nullableString, subProcess: nullableString, ofNumber: { type: 'number', nullable: true },
+          generalComment: nullableString, exceptionCategory: nullableString, exceptionComment: nullableString,
+          pendingExceptionComment: nullableString, rejectionCategory: nullableString, rejectReason: nullableString,
+          approverComments: nullableString, numeroDocumento: nullableString, instruction: nullableString,
+          paymentTerm: { type: 'number', nullable: true }, paymentInstrument: nullableString,
+          cuitDueDate: { ...nullableString, format: 'date', description: 'YYYY-MM-DD' },
+          rfcReceptor: nullableString, receivingCompany: nullableString, folio: nullableString,
+          invoiceSubtotal: { type: 'number', nullable: true }, paymentForm: nullableString, paymentMethod: nullableString,
+          statusAp: nullableString, onbaseFolder: nullableString,
+          buUser: ref('NamedRef'), codingUser: ref('NamedRef'), approver: ref('NamedRef'), ofApprover1: ref('NamedRef'),
+        },
+      },
+      RospbuDetails: {
+        type: 'object', nullable: true, description: 'ROSPBU detail values besides rospbuFields (invoice detail only, not in the list; read-only: save with the field-access PATCH). All 45 keys always present, null when empty; null for GP / SJO invoices',
+        properties: {
+          ...Object.fromEntries(['documentType', 'subProcess', 'recordType', 'exceptionCategory', 'rejectionCategory', 'exceptionComment', 'pendingExceptionComment', 'rejectReason', 'approverComments',
+            'advanceNumber', 'authorizationCode', 'controlCode', 'accountingAccount', 'abNumber', 'cuitAbNumber', 'clientEmail', 'emailSubject', 'receivingCompany', 'serviceRequestId'].map((k) => [k, nullableString])),
+          ...Object.fromEntries(['flowTurnDown', 'urgent', 'isException', 'isPendingException', 'containsVat', 'advancePayment'].map((k) => [k, { type: 'boolean', nullable: true }])),
+          exemptAmount: { type: 'number', nullable: true }, discountAmount: { type: 'number', nullable: true },
+          ofNumber: { type: 'number', nullable: true }, paymentTerm: { type: 'number', nullable: true },
+          benefAlternativo: nullableString, benefAlternativoName: nullableString,
+          ...Object.fromEntries(Array.from({ length: 10 }, (_v, i) => [`ofApprover${i + 1}`, ref('NamedRef')])),
+          buUser: ref('NamedRef'), codingUser: ref('NamedRef'), approver: ref('NamedRef'), user: ref('NamedRef'),
         },
       },
       Attachment: {
@@ -1197,6 +1329,9 @@ export const openApiDocument = {
           isPublic: { type: 'boolean' },
           isOwner: { type: 'boolean', description: 'The signed-in user created it: may Save / Delete' },
           reportType: ref('ReportKind'),
+          folderId: { type: 'string', format: 'uuid', nullable: true },
+          folderName: nullableString,
+          canEdit: { type: 'boolean', description: 'The user may Save / Delete / move it: creator, Admin or an EDIT share of its folder. Use this (not isOwner) to enable the buttons.' },
           definition: { allOf: [ref('ReportDefinition')], nullable: true, description: 'Details only (null in list rows)' },
           createdBy: { type: 'object', nullable: true, properties: { id: { type: 'string', format: 'uuid' }, name: { type: 'string' } } },
           createdAt: { type: 'string', format: 'date-time' },
@@ -1206,41 +1341,156 @@ export const openApiDocument = {
         },
       },
       ReportKind: {
-        type: 'string', enum: ['invoices', 'invoice-history'],
-        description: 'invoices = one row per invoice; invoice-history = one row per field change of an invoice (audit history)',
+        type: 'string', enum: ['invoices', 'invoice-history', 'gp-po-lines', 'gp-po-imputation'],
+        description: 'invoices = one row per invoice; invoice-history = one row per field change of an invoice (audit history); '
+          + 'gp-po-lines / gp-po-imputation = GP only: one row per PO line / PO imputation with the linked invoice',
+      },
+      ReportFilter: {
+        type: 'object', required: ['field', 'operator'],
+        properties: {
+          id: { type: 'string', maxLength: 40, description: 'Optional name; run-time overrides address a filter by id or by its 1-based position' },
+          field: { type: 'string' },
+          operator: {
+            type: 'string',
+            enum: ['equals', 'not-equals', 'contains', 'not-contains', 'starts-with', 'less-than', 'greater-than', 'less-or-equal', 'greater-or-equal', 'is-empty', 'is-not-empty'],
+            description: 'text: equals..starts-with; number / date / datetime (by day): equals, not-equals, less / greater; boolean: equals, not-equals; any: is-empty, is-not-empty',
+          },
+          value: {
+            oneOf: [{ type: 'string', maxLength: 2000 }, { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 500 } }],
+            description: 'A list, or a string whose commas separate values = any of them (equals / not-equals / contains / not-contains / starts-with). '
+              + 'Dates YYYY-MM-DD, booleans true / false. Relative date values: TODAY, THIS_MONTH, LAST_N_DAYS:n ... (equals = inside the period, less-than = before it).',
+            example: ['Approved', 'Pending'],
+          },
+          unlocked: { type: 'boolean', default: true, description: 'false = locked: the run page cannot change it (400)' },
+        },
+      },
+      ReportGrouping: {
+        type: 'object', required: ['field'],
+        properties: {
+          field: { type: 'string' },
+          granularity: {
+            type: 'string', enum: ['day', 'week', 'month', 'calendar-month', 'quarter', 'calendar-quarter', 'year', 'fiscal-quarter', 'fiscal-year', 'day-of-week', 'day-of-month'],
+            description: 'Date fields only (default day); the field\'s allowed ones are in GET .../reports/options (groupFields[].granularities). Group values: YYYY-MM-DD / YYYY-MM / YYYY-Qn / YYYY; '
+              + 'calendar-month, calendar-quarter, day-of-week (0 = Sunday) and day-of-month are numbers; fiscal ones are "FY2027" / "FY2027 Q2" (named by the calendar year the fiscal year ends in). Two groupings must use different fields',
+          },
+          sort: { type: 'string', enum: ['asc', 'desc'], default: 'asc' },
+        },
       },
       ReportDefinition: {
         type: 'object', required: ['columns'],
-        description: 'Field keys come from GET /apps/{appId}/reports/fields; the database checks them, the operators and the values (400).',
+        description: 'Definition format v2 (version 1 definitions run unchanged). Field keys come from GET /apps/{appId}/reports/fields; the database checks them, the operators and the values (400). '
+          + 'UNKNOWN KEYS -> 400, which includes the features not built yet (matrix, buckets, formulas, crossFilters, chart, rowLimit, highlights).',
         properties: {
-          columns: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string' }, example: ['invoice_code', 'status', 'vendor_name'] },
-          filters: {
-            type: 'array', maxItems: 30, description: 'All must match (AND)',
-            items: {
-              type: 'object', required: ['field', 'operator'],
-              properties: {
-                field: { type: 'string' },
-                operator: {
-                  type: 'string',
-                  enum: ['equals', 'not-equals', 'contains', 'not-contains', 'starts-with', 'less-than', 'greater-than', 'less-or-equal', 'greater-or-equal', 'is-empty', 'is-not-empty'],
-                  description: 'text: equals..starts-with; number / date / datetime (by day): equals, not-equals, less / greater; boolean: equals, not-equals; any: is-empty, is-not-empty',
-                },
-                value: { type: 'string', maxLength: 2000, description: 'Several values separated by commas = any of them (equals / contains / starts-with). Dates YYYY-MM-DD, booleans true / false.' },
-              },
-            },
-          },
+          version: { type: 'integer', enum: [1, 2] },
+          format: { type: 'string', enum: ['tabular', 'summary'], description: 'Stored for the UI; the database does not interpret it' },
+          columns: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'string' }, example: ['invoice_code', 'status', 'vendor_name'] },
+          filters: { type: 'array', maxItems: 30, items: ref('ReportFilter'), description: 'All must match (AND) unless filterLogic says otherwise' },
+          filterLogic: { type: 'string', maxLength: 300, example: '1 AND (2 OR 3)', description: 'Positions of the filters (1-based), AND / OR, parentheses. Left out = all AND. Checked by the database (400)' },
           show: { type: 'string', enum: ['all', 'mine'], default: 'all', description: 'mine = assigned to the user (invoice-history: changed by the user)' },
           dateField: { type: 'string', nullable: true, description: 'A date / datetime field of the time frame' },
-          range: {
-            type: 'string', default: 'all-time',
-            enum: ['all-time', 'today', 'yesterday', 'this-week', 'last-week', 'this-month', 'last-month', 'this-quarter', 'last-quarter', 'this-year', 'last-year', 'last-7-days', 'last-30-days', 'last-60-days', 'last-90-days', 'last-120-days', 'custom'],
-            description: 'Relative ranges are resolved on each run (database date, UTC); custom uses from / to',
-          },
+          range: { type: 'string', default: 'all-time', description: 'A key of GET /apps/{appId}/reports/ranges (also last-n-days ... with rangeN, custom with from / to); resolved on each run. Unknown -> 400' },
+          rangeN: { type: 'integer', minimum: 1, maximum: 1000, description: 'For the n- ranges (needsN)' },
           from: { type: 'string', format: 'date', nullable: true },
           to: { type: 'string', format: 'date', nullable: true },
-          groupBy: { type: 'string', nullable: true, description: '"Summarize information by": one field' },
+          groupBy: { type: 'string', nullable: true, description: 'v1: one grouping. Use groupings' },
+          groupings: { type: 'array', maxItems: 2, items: ref('ReportGrouping'), description: '"Summarize information by": up to 2 levels' },
+          summaries: {
+            type: 'object', additionalProperties: { type: 'array', minItems: 1, items: { type: 'string', enum: ['sum', 'avg', 'min', 'max', 'count'] } },
+            example: { amount: ['sum', 'avg'] }, description: 'Column key -> functions (number columns; count for any)',
+          },
+          showDetails: { type: 'boolean', description: 'false = Hide Details: only group headers / summaries' },
+          subtotals: { type: 'boolean', description: 'Summaries per group' },
+          grandTotal: { type: 'boolean' },
           sortBy: { type: 'string', nullable: true, description: 'Default: the time frame date field (newest first), else the first column' },
           sortDir: { type: 'string', enum: ['asc', 'desc'], default: 'asc' },
+          search: { type: 'string', maxLength: 200 },
+        },
+      },
+      RunOverrides: {
+        type: 'object',
+        description: 'Run-page changes that are not saved. Unknown keys -> 400. (Summaries cannot be overridden: save the report.)',
+        properties: {
+          filters: {
+            type: 'object', description: 'Key = filter id or 1-based position (as text); only UNLOCKED filters (a locked one or an unknown key -> 400)',
+            additionalProperties: { type: 'object', properties: { value: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] }, operator: { type: 'string' } } },
+            example: { f1: { value: ['Approved'] }, '2': { operator: 'less-than', value: 'TODAY' } },
+          },
+          extraFilters: { type: 'array', maxItems: 30, items: ref('ReportFilter'), description: 'Added with AND' },
+          show: { type: 'string', enum: ['all', 'mine'] },
+          dateField: { type: 'string', nullable: true },
+          range: { type: 'string' }, rangeN: { type: 'integer', minimum: 1, maximum: 1000 },
+          from: { type: 'string', format: 'date', nullable: true }, to: { type: 'string', format: 'date', nullable: true },
+          groupings: { type: 'array', maxItems: 2, items: ref('ReportGrouping'), description: '"Summarize by" ([] = none)' },
+          format: { type: 'string', enum: ['tabular', 'summary'] },
+          showDetails: { type: 'boolean' }, subtotals: { type: 'boolean' }, grandTotal: { type: 'boolean' },
+          sortBy: { type: 'string', nullable: true }, sortDir: { type: 'string', enum: ['asc', 'desc'] },
+        },
+      },
+      ReportRange: {
+        type: 'object',
+        properties: {
+          key: { type: 'string', example: 'last-30-days' }, label: { type: 'string', example: 'Last 30 Days' },
+          needsN: { type: 'boolean' }, needsDates: { type: 'boolean' },
+          fixedN: { type: 'integer', nullable: true, description: 'A preset: send key with rangeN = fixedN' },
+          group: { type: 'string', example: 'Fiscal Year', description: 'Custom, Day, Week, Month, Quarter, Year, Fiscal Quarter, Fiscal Year, Days, Last / Next N, N Ago' },
+          from: { type: 'string', format: 'date', nullable: true }, to: { type: 'string', format: 'date', nullable: true },
+        },
+      },
+      ReportOptions: {
+        type: 'object',
+        properties: {
+          reportType: ref('ReportKind'),
+          dateFields: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, label: { type: 'string' }, type: { type: 'string', enum: ['date', 'datetime'] } } } },
+          ranges: { type: 'array', items: ref('ReportRange') },
+          showOptions: { type: 'array', items: { type: 'object', properties: { key: { type: 'string', enum: ['all', 'mine'] }, label: { type: 'string', example: 'My GP invoice' } } } },
+          groupFields: {
+            type: 'array',
+            items: { type: 'object', properties: { key: { type: 'string' }, label: { type: 'string' }, type: { type: 'string' }, granularities: { type: 'array', nullable: true, items: { type: 'string' } } } },
+          },
+          summaryFields: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, label: { type: 'string' }, aggregates: { type: 'array', items: { type: 'string', enum: ['sum', 'avg', 'min', 'max', 'count'] } } } } },
+          formats: { type: 'array', description: 'Report formats with labels in the response language (en Tabular / Summary, es Tabular / Resumen)', items: { type: 'object', properties: { key: { type: 'string', enum: ['tabular', 'summary'] }, label: { type: 'string' } } } },
+          weekStart: { type: 'integer', minimum: 0, maximum: 6, description: '0 = Sunday ... 6' },
+          fiscalYearStartMonth: { type: 'integer', minimum: 1, maximum: 12 },
+        },
+      },
+      ReportSetting: {
+        type: 'object',
+        properties: { key: { type: 'string', example: 'week_start.es' }, value: { type: 'string', example: '1' }, description: nullableString },
+      },
+      ReportEntry: {
+        type: 'object',
+        properties: {
+          key: { type: 'string', example: 'INVOICE', description: 'INVOICE | PO | HISTORY (GP), REPORTS (folder entries)' },
+          label: { type: 'string' },
+          kind: { type: 'string', enum: ['report', 'folder'] },
+          reportId: { type: 'string', format: 'uuid', nullable: true, description: 'Open it (GET .../reports/{reportId}, then run). null = the named report does not exist yet' },
+          reportName: nullableString,
+          folderId: { type: 'string', format: 'uuid', nullable: true, description: 'kind folder: list its reports with GET .../reports?folderId=' },
+          sortOrder: { type: 'integer' },
+        },
+      },
+      ReportFolderShare: {
+        type: 'object', required: ['type', 'access'],
+        properties: {
+          type: { type: 'string', enum: ['app-users', 'team', 'user'], description: 'app-users = every user of the app' },
+          teamId: { type: 'string', format: 'uuid', description: 'type team' }, userId: { type: 'string', format: 'uuid', description: 'type user' },
+          access: { type: 'string', enum: ['view', 'edit'] },
+        },
+      },
+      ReportFolder: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' }, applicationCode: { type: 'string' }, name: { type: 'string' }, description: nullableString,
+          sortOrder: { type: 'integer' },
+          access: { type: 'string', enum: ['view', 'edit'], description: 'The signed-in user\'s access' },
+          reportCount: { type: 'integer' }, shares: { type: 'array', items: ref('ReportFolderShare') },
+        },
+      },
+      ReportFolderInput: {
+        type: 'object', required: ['name'],
+        properties: {
+          name: { type: 'string', maxLength: 200 }, description: { type: 'string', maxLength: 1000 }, sortOrder: { type: 'integer', minimum: 0 },
+          shares: { type: 'array', maxItems: 200, items: ref('ReportFolderShare'), description: 'Replaces all the shares; left out = unchanged' },
         },
       },
       InvoiceViewDefinition: {
@@ -1290,7 +1540,7 @@ export const openApiDocument = {
           key: { type: 'string', example: 'vendor_name' },
           label: { type: 'string', example: 'Vendor Name' },
           type: { type: 'string', enum: ['text', 'number', 'date', 'datetime', 'boolean'] },
-          group: { type: 'string', enum: ['history', 'invoice', 'app'] },
+          group: { type: 'string', description: 'history | invoice | app; the PO kinds add other groups (e.g. po, imputation): group the Fields panel by this value' },
         },
       },
       ReportColumn: {
@@ -1310,7 +1560,29 @@ export const openApiDocument = {
             type: 'array', description: 'Rows keyed by field key (dates YYYY-MM-DD, timestamps ISO 8601, numbers as numbers); the group field is included when grouped',
             items: { type: 'object', additionalProperties: true },
           },
-          totalItems: { type: 'integer' }, totalPages: { type: 'integer' }, page: { type: 'integer' }, limit: { type: 'integer' },
+          groupings: {
+            type: 'array', description: '0-2 levels of the run',
+            items: { type: 'object', properties: { key: { type: 'string' }, label: { type: 'string' }, type: { type: 'string' }, granularity: { type: 'string', nullable: true }, sort: { type: 'string', enum: ['asc', 'desc'] } } },
+          },
+          groupHeaders: {
+            type: 'array', description: 'Whole result: all level-1 headers, then all level-2 headers, each in display order. Nest by path: a row of `data` belongs to the header whose path equals its __g1 (, __g2). Date group values: YYYY-MM-DD / YYYY-MM / YYYY-Qn / YYYY',
+            items: {
+              type: 'object',
+              properties: {
+                level: { type: 'integer', enum: [1, 2] }, path: { type: 'array', items: {} }, count: { type: 'integer' },
+                summary: { type: 'object', additionalProperties: { type: 'object', additionalProperties: { type: 'number', nullable: true } }, example: { amount: { sum: 120.5, avg: 40.17 } } },
+              },
+            },
+          },
+          grandTotal: {
+            type: 'object', nullable: true, description: 'Summaries of the whole result',
+            properties: { count: { type: 'integer' }, summary: { type: 'object', additionalProperties: { type: 'object', additionalProperties: { type: 'number', nullable: true } } } },
+          },
+          options: {
+            type: 'object', nullable: true, description: 'The effective options of the run',
+            properties: { format: { type: 'string', enum: ['tabular', 'summary'] }, showDetails: { type: 'boolean' }, subtotals: { type: 'boolean' }, grandTotal: { type: 'boolean' } },
+          },
+          totalItems: { type: 'integer', description: 'Detail rows of the whole result' }, totalPages: { type: 'integer' }, page: { type: 'integer' }, limit: { type: 'integer' },
         },
       },
       InvoiceAuditEvent: {
@@ -1344,17 +1616,26 @@ export const openApiDocument = {
           destinationCityId: { type: 'string', format: 'uuid', nullable: true },
           claimNumber: { type: 'number', minimum: 0, default: 0 },
           additionalInfo: { ...nullableString, maxLength: 1000 },
+          expectedVersion: { type: 'integer', minimum: 1, description: 'GP, SJO and ROSPBU. The rowVersion read; 409 when the invoice changed since' },
+          // GP only: the other whitelisted columns (any of string / number / boolean / null; the database validates the value)
+          ...Object.fromEntries(
+            GP_SAVE_FIELDS.filter((k) => !['processId', 'originCityId', 'destinationCityId', 'claimNumber', 'additionalInfo'].includes(k)).map((k) => [
+              k, { nullable: true, oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }], description: 'GP (and SJO where the SJO list has the same key)' },
+            ]),
+          ),
           assignedUserId: { description: 'No longer accepted (400): use PUT /apps/{appId}/invoices/{invoiceId}/assignees/ASSIGNED_USER', nullable: true },
-          sjoFields: {
-            type: 'object', description: 'SJO invoices only; omit to leave the SJO fields unchanged',
-            required: ['countryId', 'businessUnitId', 'erpSystemId', 'idFiscal'],
-            properties: {
-              countryId: { type: 'string', format: 'uuid' }, businessUnitId: { type: 'string', format: 'uuid' }, erpSystemId: { type: 'string', format: 'uuid' },
-              idFiscal: { type: 'string', maxLength: 30 }, abNumber: { ...nullableString, maxLength: 30 },
-              abName: { ...nullableString, maxLength: 255 },
-              flowTurnDown: { type: 'boolean' }, criticalVendor: { type: 'boolean' }, urgentInvoice: { type: 'boolean' },
-            },
-          },
+          // SJO only: the whitelisted columns GP does not have (same patch contract; the keys shared with GP are listed above)
+          ...Object.fromEntries(
+            SJO_SAVE_FIELDS.filter((k) => !(GP_SAVE_FIELDS as readonly string[]).includes(k)).map((k) => [
+              k, { nullable: true, oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }], description: 'SJO only' },
+            ]),
+          ),
+          // ROSPBU only: the whitelisted columns neither GP nor SJO has (same patch contract)
+          ...Object.fromEntries(
+            ROSPBU_SAVE_FIELDS.filter((k) => !(GP_SAVE_FIELDS as readonly string[]).includes(k) && !(SJO_SAVE_FIELDS as readonly string[]).includes(k)).map((k) => [
+              k, { nullable: true, oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }], description: 'ROSPBU only' },
+            ]),
+          ),
         },
       },
       StatusColor: { type: 'string', enum: ['warning', 'info', 'success', 'danger', 'neutral'], description: 'Status pill style' },

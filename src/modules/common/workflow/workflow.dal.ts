@@ -120,6 +120,10 @@ interface FieldAccessRuleRow {
   state_id: string | null;
   status_code: string | null;
   access: string;
+  condition: Record<string, unknown> | null;
+  source: string | null;
+  source_note: string | null;
+  is_provisional: boolean | null;
   source_ref: string | null;
   is_active: boolean;
 }
@@ -274,6 +278,10 @@ export const toFieldAccessRule = (r: FieldAccessRuleRow): FieldAccessRule => ({
   stateId: r.state_id,
   statusCode: r.status_code,
   access: r.access,
+  condition: r.condition ?? null,
+  source: r.source ?? null,
+  sourceNote: r.source_note ?? null,
+  isProvisional: r.is_provisional ?? false,
   sourceRef: r.source_ref,
   isActive: r.is_active,
 });
@@ -315,9 +323,10 @@ export const toTransitionResult = (r: TransitionOutcomeResult): TransitionResult
   historyId: r.history_id,
 });
 
-export const toFieldAccessEntry = (r: { field_key: string; access: string }): FieldAccessEntry => ({
+export const toFieldAccessEntry = (r: { field_key: string; access: string; is_default?: boolean | null }): FieldAccessEntry => ({
   fieldKey: r.field_key,
   access: r.access,
+  isDefault: r.is_default ?? false,
 });
 
 export const toHistoryEntry = (r: StatusHistoryResult): StatusHistoryEntry => ({
@@ -468,7 +477,7 @@ export const runTransition = async (
   );
 
 export const getFieldAccess = async (app: string, invoiceId: string, userId: string, screen: string) =>
-  (await callFunction<{ field_key: string; access: string }>('usp_field_access_get', {
+  (await callFunction<{ field_key: string; access: string; is_default: boolean }>('usp_field_access_get', {
     p_app: app,
     p_invoice_id: invoiceId,
     p_user_id: userId,

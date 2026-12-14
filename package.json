@@ -18,7 +18,8 @@
     "mock:s3": "tsx scripts/mock-s3/start.ts",
     "storage:migrate-to-s3": "tsx scripts/migrate-attachments-to-s3.ts",
     "hash-password": "tsx scripts/hash-password.ts",
-    "openapi:export": "tsx scripts/export-openapi.ts"
+    "openapi:export": "tsx scripts/export-openapi.ts",
+    "reports:import": "tsx scripts/import-report-definitions.ts"
   },
   "engines": {
     "node": ">=20"

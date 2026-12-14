@@ -7,13 +7,17 @@ import { onbaseTemplates } from '../../src/modules/common/integrations/engine/pr
 import { HttpError } from '../../src/core/http/http-error.js';
 import { invoiceDetailsBody, createInvoiceSchema } from '../../src/modules/common/invoices/invoices.schemas.js';
 import {
-  toApplicationTeam, toFieldAccessRule, toHistoryEntry, toOption, toSaveJson, toTransition, toTransitionResult, toProcess, toAppMember,
+  toApplicationTeam, toFieldAccessEntry, toFieldAccessRule, toHistoryEntry, toOption, toSaveJson, toTransition, toTransitionResult, toProcess, toAppMember,
 } from '../../src/modules/common/workflow/workflow.dal.js';
-import { toAuditDto, toHistoryDto, toPagedDto, toTransitionDto } from '../../src/modules/common/workflow/workflow.mapper.js';
+import { toAuditDto, toFieldAccessDto, toHistoryDto, toPagedDto, toTransitionDto } from '../../src/modules/common/workflow/workflow.mapper.js';
 import type { WorkflowOption } from '../../src/modules/common/workflow/workflow.models.js';
 import {
-  assigneeBody, legacyStatusBody, memberCreateBody, memberListQuery, processActiveBody, transitionBody, transitionCreateBody, transitionListQuery, transitionUpdateBody,
+  assigneeBody, fieldAccessCreateBody, fieldAccessListQuery, legacyStatusBody, memberCreateBody, memberListQuery, processActiveBody, transitionBody, transitionCreateBody, transitionListQuery, transitionUpdateBody,
 } from '../../src/modules/common/workflow/workflow.schemas.js';
+import { GP_SAVE_FIELDS, camelToSnake, gpColumn, gpKey, parseFieldErrors, toGpFields } from '../../src/modules/common/invoices/invoices.gp-fields.js';
+import { SJO_SAVE_FIELDS, toSjoFieldColumns } from '../../src/modules/common/invoices/invoices.sjo-fields.js';
+import { ROSPBU_SAVE_FIELDS, toRospbuFieldColumns } from '../../src/modules/common/invoices/invoices.rospbu-fields.js';
+import { invoiceDetailsSchema } from '../../src/modules/common/invoices/invoices.service.js';
 import { pickPreviousTeamOption, toEnginePayload } from '../../src/modules/common/workflow/workflow.service.js';
 
 const ID = '6f1c2d3e-4a5b-4c6d-8e7f-0123456789ab';
@@ -78,9 +82,54 @@ describe('Workflow: row -> camelCase', () => {
     assert.deepEqual(t.clearsAssigneeRoleIds, []);
     assert.equal(t.sourceRef, 'GP-BRD 5.4.7 r9');
     assert.deepEqual(
-      toFieldAccessRule({ id: ID, screen: 'invoice_details', field_key: 'amount', role_id: null, role_code: null, state_id: ID2, status_code: 'Pending', access: 'READ_ONLY', source_ref: null, is_active: true }),
-      { id: ID, screen: 'invoice_details', fieldKey: 'amount', roleId: null, roleCode: null, stateId: ID2, statusCode: 'Pending', access: 'READ_ONLY', sourceRef: null, isActive: true },
+      toFieldAccessRule({
+        id: ID, screen: 'invoice_details', field_key: 'amount', role_id: null, role_code: null, state_id: ID2, status_code: 'Pending', access: 'REQUIRED',
+        condition: { process: ['JDE'] }, source: 'page_logic', source_note: 'GP-R0001', is_provisional: true, source_ref: null, is_active: true,
+      }),
+      {
+        id: ID, screen: 'invoice_details', fieldKey: 'amount', roleId: null, roleCode: null, stateId: ID2, statusCode: 'Pending', access: 'REQUIRED',
+        condition: { process: ['JDE'] }, source: 'page_logic', sourceNote: 'GP-R0001', isProvisional: true, sourceRef: null, isActive: true,
+      },
     );
+    // an older row without the new columns still maps (NULL condition, not provisional)
+    const old = toFieldAccessRule({ id: ID, screen: 'x', field_key: 'f', role_id: null, role_code: null, state_id: null, status_code: null, access: 'HIDDEN', condition: null, source: null, source_note: null, is_provisional: null, source_ref: null, is_active: true });
+    assert.equal(old.condition, null);
+    assert.equal(old.isProvisional, false);
+  });
+
+  it('field access response: isDefault is mapped; Admin passes everything (EDITABLE, admin true), others get the database result', () => {
+    const rows = [toFieldAccessEntry({ field_key: 'amount', access: 'REQUIRED', is_default: false }), toFieldAccessEntry({ field_key: 'cost_center', access: 'READ_ONLY', is_default: true })];
+    assert.deepEqual(toFieldAccessDto('invoice_details', rows), { screen: 'invoice_details', admin: false, fields: rows });
+    assert.deepEqual(toFieldAccessDto('invoice_details', rows, true), {
+      screen: 'invoice_details', admin: true,
+      fields: [{ fieldKey: 'amount', access: 'EDITABLE', isDefault: false }, { fieldKey: 'cost_center', access: 'EDITABLE', isDefault: false }],
+    });
+  });
+
+  it('GP default HIDDEN rows pass through (isDefault true); Admin still sees every listed field EDITABLE', () => {
+    const rows = [
+      toFieldAccessEntry({ field_key: 'amount', access: 'READ_ONLY', is_default: false }),
+      toFieldAccessEntry({ field_key: 'filenet_id', access: 'HIDDEN', is_default: true }),
+      toFieldAccessEntry({ field_key: 'cbs_observation', access: 'HIDDEN', is_default: false }),
+    ];
+    const user = toFieldAccessDto('invoice_details', rows);
+    assert.equal(user.fields.length, 3);
+    assert.deepEqual(user.fields[1], { fieldKey: 'filenet_id', access: 'HIDDEN', isDefault: true });
+    assert.deepEqual(user.fields.map((f) => f.access), ['READ_ONLY', 'HIDDEN', 'HIDDEN']);
+    const admin = toFieldAccessDto('invoice_details', rows, true);
+    assert.deepEqual(admin.fields.map((f) => f.access), ['EDITABLE', 'EDITABLE', 'EDITABLE']);
+    assert.ok(admin.fields.every((f) => f.isDefault === false));
+  });
+
+  it('field access rule bodies: REQUIRED, a loose condition and the new filters are accepted; a bad access is refused', () => {
+    const ok = fieldAccessCreateBody.parse({ screen: 'invoice_details', fieldKey: 'amount', access: 'REQUIRED', condition: { status: ['Rejected'], fieldEmpty: ['po_number'] }, source: 'admin', isProvisional: false });
+    assert.deepEqual(ok.condition, { status: ['Rejected'], fieldEmpty: ['po_number'] });
+    assert.equal(fieldAccessCreateBody.parse({ screen: 's', fieldKey: 'f', access: 'HIDDEN', condition: null }).condition, null);
+    assert.throws(() => fieldAccessCreateBody.parse({ screen: 's', fieldKey: 'f', access: 'WRITE' }));
+    assert.throws(() => fieldAccessCreateBody.parse({ screen: 's', fieldKey: 'f', access: 'HIDDEN', condition: 'x' }));
+    const q = fieldAccessListQuery.parse({ source: 'page_logic', isProvisional: 'true' });
+    assert.equal(q.isProvisional, true);
+    assert.deepEqual(JSON.parse(toSaveJson({ source: q.source, isProvisional: q.isProvisional })), { source: 'page_logic', is_provisional: true });
   });
 
   it('history: ids become { id, name } objects, dates ISO; audit and paging wrappers', () => {
@@ -225,5 +274,92 @@ describe('Invoices: write paths that used to bypass the engine', () => {
     assert.match(r.error.issues[0].message, /assignees/);
     assert.ok(!invoiceDetailsBody.safeParse({ assignedUserId: null }).success);
     assert.ok(invoiceDetailsBody.safeParse({ claimNumber: 5 }).success);
+  });
+});
+
+describe('GP details save: patch body -> usp_invoice_update_fields', () => {
+  it('maps every body key to a snake_case column and back (digits keep their spelling)', () => {
+    assert.equal(GP_SAVE_FIELDS.length, 46); // 45 columns + cuit
+    assert.equal(gpColumn('invoice1a2aCancel'), 'invoice_1a_2a_cancel');
+    assert.equal(gpColumn('x1Number'), 'x1_number');
+    assert.equal(gpColumn('nroDeO6'), 'nro_de_o6');
+    assert.equal(gpColumn('firstInvoiceNumberCancel'), 'first_invoice_number_cancel');
+    for (const key of GP_SAVE_FIELDS) assert.equal(gpKey(gpColumn(key)), key, key);
+  });
+
+  it('GP body: only the keys sent go to the function; null clears; unknown, status and assignedUserId are 400', () => {
+    const schema = invoiceDetailsSchema('gpp');
+    const body = schema.parse({ amount: 120.5, cuit: '30-99999901-7', observation: null, hasPo: true, expectedVersion: 3 });
+    assert.deepEqual(toGpFields(body as Record<string, unknown>), { amount: 120.5, cuit: '30-99999901-7', observation: null, has_po: true });
+    assert.deepEqual(toGpFields(schema.parse({}) as Record<string, unknown>), {});
+    assert.throws(() => schema.parse({ nope: 1 }));
+    assert.throws(() => schema.parse({ status: 'Pending' }), /transitions/);
+    assert.throws(() => schema.parse({ assignedUserId: ID }), /assignees/);
+    assert.throws(() => schema.parse({ amount: { a: 1 } }));
+    assert.throws(() => schema.parse({ expectedVersion: 0 }));
+  });
+
+  it('ROSPBU body: 62 whitelisted camelCase keys -> snake columns; only keys sent; the old body keys / unknown / status / assignedUserId are 400', () => {
+    const schema = invoiceDetailsSchema('rospbu');
+    assert.equal(ROSPBU_SAVE_FIELDS.length, 62);
+    const body = schema.parse({ cuit: '30-1', containsVat: true, exemptAmount: 5.5, retencion: null, codingUserId: ID, urgent: false, expectedVersion: 2 });
+    assert.deepEqual(toRospbuFieldColumns(body as Record<string, unknown>), {
+      cuit: '30-1', contains_vat: true, exempt_amount: 5.5, retencion: null, coding_user_id: ID, urgent: false,
+    });
+    assert.deepEqual(toRospbuFieldColumns(schema.parse({}) as Record<string, unknown>), {});
+    for (const key of ROSPBU_SAVE_FIELDS) assert.equal(gpKey(gpColumn(key)), key, key);
+    assert.deepEqual(toRospbuFieldColumns({ ofNumber: 7, ofApprover1Id: ID, ofApprover10Id: null, paymentTerm: 30, benefAlternativo: 'Si' }), {
+      of_number: 7, of_approver_1_id: ID, of_approver_10_id: null, payment_term: 30, benef_alternativo: 'Si',
+    });
+    assert.throws(() => schema.parse({ nope: 1 }));
+    assert.throws(() => schema.parse({ originCityId: ID }));
+    assert.throws(() => schema.parse({ claimNumber: 1 }));
+    assert.throws(() => schema.parse({ status: 'Pending' }), /transitions/);
+    assert.throws(() => schema.parse({ assignedUserId: ID }), /assignees/);
+    assert.throws(() => schema.parse({ exemptAmount: { a: 1 } }));
+    assert.throws(() => schema.parse({ expectedVersion: 0 }));
+  });
+
+  it('SJO body: 25 whitelisted camelCase keys -> snake columns; only keys sent; unknown / status / assignedUserId / old sjoFields are 400', () => {
+    const schema = invoiceDetailsSchema('sjo');
+    assert.equal(SJO_SAVE_FIELDS.length, 25);
+    const body = schema.parse({ amount: 10, buUserId: ID, rejectionCategory: null, flowTurnDown: true, idFiscal: '30-1', expectedVersion: 2 });
+    assert.deepEqual(toSjoFieldColumns(body as Record<string, unknown>), {
+      amount: 10, bu_user_id: ID, rejection_category: null, flow_turn_down: true, id_fiscal: '30-1',
+    });
+    assert.deepEqual(toSjoFieldColumns(schema.parse({}) as Record<string, unknown>), {});
+    // every key is the camelCase of its column (the catalog uiFieldId) and survives the error-key round trip
+    for (const key of SJO_SAVE_FIELDS) assert.equal(gpKey(camelToSnake(key)), key, key);
+    assert.throws(() => schema.parse({ nope: 1 }));
+    assert.throws(() => schema.parse({ status: 'Pending' }), /transitions/);
+    assert.throws(() => schema.parse({ assignedUserId: ID }), /assignees/);
+    assert.throws(() => schema.parse({ sjoFields: { countryId: ID } }));
+    assert.throws(() => schema.parse({ claimNumber: 1 }));
+    assert.throws(() => schema.parse({ amount: { a: 1 } }));
+    assert.throws(() => schema.parse({ expectedVersion: 0 }));
+  });
+
+  it('SJO DETAIL fieldErrors -> camelCase keys', () => {
+    assert.deepEqual(
+      parseFieldErrors('{"fieldErrors":{"bu_user_id":"User does not exist or is not active","of_number":"Read-only for you on this invoice"}}'),
+      { buUserId: 'User does not exist or is not active', ofNumber: 'Read-only for you on this invoice' },
+    );
+  });
+
+  it('DETAIL fieldErrors -> camelCase keys; anything else is null', () => {
+    assert.deepEqual(
+      parseFieldErrors('{"fieldErrors":{"amount":"Cannot be negative","invoice_1a_2a_cancel":"Read-only for you on this invoice","cae_number":"Required"}}'),
+      { amount: 'Cannot be negative', invoice1a2aCancel: 'Read-only for you on this invoice', caeNumber: 'Required' },
+    );
+    assert.equal(parseFieldErrors(undefined), null);
+    assert.equal(parseFieldErrors('not json'), null);
+    assert.equal(parseFieldErrors('{"other":1}'), null);
+  });
+
+  it('the function name passes the procedure whitelist with named arguments', () => {
+    assert.equal(
+      functionCall('gpp.usp_invoice_update_fields', { p_invoice_code: 'X', p_fields: '{}', p_updated_by: ID, p_expected_version: null }).sql,
+      'SELECT * FROM gpp.usp_invoice_update_fields(p_invoice_code => $1, p_fields => $2, p_updated_by => $3, p_expected_version => $4)',
+    );
   });
 });

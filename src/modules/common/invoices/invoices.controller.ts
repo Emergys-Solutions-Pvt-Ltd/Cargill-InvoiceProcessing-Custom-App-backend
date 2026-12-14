@@ -6,7 +6,8 @@ import { toIsoDateTime } from '../../../core/utils/format.js';
 import type { AppModule } from '../apps/apps.models.js';
 import { toAttachment } from '../attachments/attachments.mapper.js';
 import { toInvoiceAuditEvent, toInvoiceDetail } from './invoices.mapper.js';
-import { legacySendToPreviousTeam, legacyChangeStatus } from '../workflow/workflow.service.js';
+import { getInvoiceFieldAccess, legacySendToPreviousTeam, legacyChangeStatus } from '../workflow/workflow.service.js';
+import { hiddenFieldKeys, maskHiddenFields } from './invoices.field-mask.js';
 import { legacyStatusBody } from '../workflow/workflow.schemas.js';
 import { attachmentUploadQuery, invoiceCodeParam } from './invoices.schemas.js';
 import {
@@ -71,12 +72,23 @@ router.patch('/:invoiceId/status', async (req, res) => {
   res.json({ message: 'Invoice status updated', data: { id: invoice.invoiceCode, status: result.status, rowVersion: result.rowVersion } });
 });
 
-/** PUT /api/apps/:appId/invoices/:invoiceId/details - Invoice Details "Save" (Super User fields + the app's section, e.g. sjoFields) */
+/**
+ * The invoice detail as the signed-in user may see it: values of catalog fields the database resolves to HIDDEN for this user
+ * (same call as GET .../field-access, screen invoice_details) are null; Admin and apps without a field-access catalog are unchanged.
+ */
+const detailFor = async (req: Request, appModule: AppModule, detail: Awaited<ReturnType<typeof getAppInvoice>>) => {
+  const dto = toInvoiceDetail(detail);
+  if (req.user!.role === 'Admin' || !['gpp', 'sjo', 'rospbu'].includes(appModule.appSchema)) return dto;
+  const entries = await getInvoiceFieldAccess(appModule, detail.invoice, req.user!.id, 'invoice_details');
+  return maskHiddenFields(dto, hiddenFieldKeys(entries));
+};
+
+/** PUT /api/apps/:appId/invoices/:invoiceId/details - Invoice Details "Save" (GP / SJO / ROSPBU: a field-access patch, checked in the database) */
 router.put('/:invoiceId/details', async (req, res) => {
   const { appModule, invoice } = await loadInvoice(req, res);
-  const body = parse(invoiceDetailsSchema(), req.body);
+  const body = parse(invoiceDetailsSchema(appModule.appSchema), req.body);
   const updated = await saveInvoiceDetails(appModule, invoice.invoiceCode, req.user!.id, body);
-  res.json({ message: 'Invoice details saved', data: toInvoiceDetail(updated) });
+  res.json({ message: 'Invoice details saved', data: await detailFor(req, appModule, updated) });
 });
 
 /**
@@ -110,8 +122,8 @@ router.post(
 
 /** GET /api/apps/:appId/invoices/:invoiceId - Invoice Detail screen (overview, attachments, line items, app fields) */
 router.get('/:invoiceId', async (req, res) => {
-  const { appModule: _appModule, ...detail } = await loadInvoice(req, res);
-  res.json(toInvoiceDetail(detail));
+  const { appModule, ...detail } = await loadInvoice(req, res);
+  res.json(await detailFor(req, appModule, detail));
 });
 
 export default router;

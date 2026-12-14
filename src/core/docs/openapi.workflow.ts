@@ -118,7 +118,9 @@ export const workflowPaths = {
     paged: true,
     listParams: [
       { name: 'screen', in: 'query', schema: { type: 'string' } }, { name: 'fieldKey', in: 'query', schema: { type: 'string' } },
-      queryUuid('roleId'), queryUuid('stateId'), includeInactive, page, limit,
+      queryUuid('roleId'), queryUuid('stateId'),
+      { name: 'source', in: 'query', schema: { type: 'string' }, description: 'e.g. page_logic, admin' },
+      { name: 'isProvisional', in: 'query', schema: { type: 'boolean' } }, includeInactive, page, limit,
     ],
   }),
   '/apps/{appId}/workflow/members': {
@@ -174,7 +176,7 @@ export const workflowPaths = {
   '/apps/{appId}/invoices/{invoiceId}/field-access': {
     parameters: [app, invoice],
     get: {
-      tags: engineTag, summary: 'EDITABLE / READ_ONLY / HIDDEN per field for the signed-in user (a field not listed is READ_ONLY)',
+      tags: engineTag, summary: 'EDITABLE / READ_ONLY / HIDDEN / REQUIRED per field for the signed-in user One row per field the screen knows (GP invoice_details: every catalog field, 108); a row with isDefault true got the screen default, which is HIDDEN for GP invoice_details (do not draw the field; if a whole section has no visible field, hide its header too) and READ_ONLY on other apps / screens. A field not listed at all is READ_ONLY. The app role Admin passes everything: every listed field is EDITABLE and admin is true. fieldKey is the invoice column name (snake_case).',
       parameters: [{ name: 'screen', in: 'query', schema: { type: 'string', default: 'invoice_details' } }],
       responses: { 200: json(ref('FieldAccessResult')), ...errors(400, 401, 403, 404) },
     },
@@ -199,7 +201,8 @@ export const workflowPaths = {
 const teamType = { type: 'string', enum: ['WORK', 'APPROVER', 'EXCEPTION', 'SUPER_USER', 'READ_ONLY'] };
 const roleKind = { type: 'string', enum: ['TEAM', 'ASSIGNEE', 'SUPER_USER', 'ANY_USER', 'SYSTEM'] };
 const actionKind = { type: 'string', enum: ['STATUS_CHANGE', 'APPROVE', 'REJECT', 'RETURN', 'PREVIOUS_TEAM', 'SYSTEM'] };
-const access = { type: 'string', enum: ['EDITABLE', 'READ_ONLY', 'HIDDEN'] };
+const access = { type: 'string', enum: ['EDITABLE', 'READ_ONLY', 'HIDDEN', 'REQUIRED'], description: 'REQUIRED = editable and must be filled' };
+const ruleCondition = { type: 'object', nullable: true, additionalProperties: true, description: 'When the rule applies; keys AND-ed, null = always. Keys: process, status, ownerTeam (string lists), fieldSet (string), fieldEmpty (string list), fieldIn (object of lists), not (object). The database validates keys and values.' };
 const partial = (name: string) => ({ ...ref(name), description: 'Same keys as the create body, all optional; at least one is required' });
 
 export const workflowSchemas = {
@@ -291,13 +294,14 @@ export const workflowSchemas = {
     type: 'object',
     properties: {
       id: uuid, screen: { type: 'string', example: 'invoice_details' }, fieldKey: { type: 'string' }, roleId: { ...nullableUuid, description: 'null = any role' }, roleCode: nullableString,
-      stateId: { ...nullableUuid, description: 'null = any status' }, statusCode: nullableString, access, sourceRef: nullableString, isActive: { type: 'boolean' },
+      stateId: { ...nullableUuid, description: 'null = any status' }, statusCode: nullableString, access, condition: ruleCondition, source: nullableString, sourceNote: nullableString, isProvisional: { type: 'boolean' }, sourceRef: nullableString, isActive: { type: 'boolean' },
     },
   },
   FieldAccessRuleInput: {
     type: 'object', required: ['screen', 'fieldKey', 'access'],
     properties: {
-      screen: { type: 'string', maxLength: 50 }, fieldKey: { type: 'string', maxLength: 100 }, roleId: nullableUuid, stateId: nullableUuid, access,
+      screen: { type: 'string', maxLength: 50 }, fieldKey: { type: 'string', maxLength: 100 }, roleId: nullableUuid, stateId: nullableUuid, access, condition: ruleCondition,
+      source: { type: 'string', maxLength: 20 }, sourceNote: { ...nullableString, maxLength: 1000 }, isProvisional: { type: 'boolean' },
       sourceRef: { ...nullableString, maxLength: 100 }, isActive: { type: 'boolean' },
     },
   },
@@ -357,7 +361,8 @@ export const workflowSchemas = {
     type: 'object',
     properties: {
       screen: { type: 'string' },
-      fields: { type: 'array', items: { type: 'object', properties: { fieldKey: { type: 'string' }, access } } },
+      admin: { type: 'boolean', description: 'true = the signed-in user is an Admin: all listed fields are EDITABLE' },
+      fields: { type: 'array', items: { type: 'object', properties: { fieldKey: { type: 'string' }, access, isDefault: { type: 'boolean', description: 'true = no rule matched: access is the screen default (HIDDEN for GP and SJO invoice_details, READ_ONLY elsewhere)' } } } },
     },
   },
   StatusHistoryEntry: {

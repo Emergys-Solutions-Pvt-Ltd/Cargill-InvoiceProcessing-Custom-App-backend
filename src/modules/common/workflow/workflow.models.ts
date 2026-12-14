@@ -91,7 +91,15 @@ export interface FieldAccessRule {
   roleCode: string | null;
   stateId: string | null;
   statusCode: string | null;
+  /** EDITABLE | READ_ONLY | HIDDEN | REQUIRED (editable and must be filled) */
   access: string;
+  /** When the rule applies (jsonb, keys AND-ed; NULL = always): process, status, ownerTeam, fieldSet, fieldEmpty, fieldIn, not. The database validates it. */
+  condition: Record<string, unknown> | null;
+  /** Where the rule came from (e.g. page_logic, admin) */
+  source: string | null;
+  sourceNote: string | null;
+  /** Seeded from Salesforce page logic and not yet confirmed by the business */
+  isProvisional: boolean;
   sourceRef: string | null;
   isActive: boolean;
 }
@@ -144,8 +152,11 @@ export interface TransitionResult {
 }
 
 export interface FieldAccessEntry {
+  /** The database column name (snake_case), e.g. `invoice_date`; the frontend maps it via GP-field-map.csv */
   fieldKey: string;
   access: string;
+  /** true = no rule matched this user / invoice: access is the screen default (HIDDEN for GP invoice_details, READ_ONLY elsewhere) */
+  isDefault: boolean;
 }
 
 export interface StatusHistoryEntry {

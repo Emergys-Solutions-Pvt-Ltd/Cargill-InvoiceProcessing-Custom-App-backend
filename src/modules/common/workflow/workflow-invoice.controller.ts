@@ -28,11 +28,17 @@ router.post('/:invoiceId/transitions', async (req, res) => {
   res.json({ message: 'Invoice status updated', data: toTransitionDto(result) });
 });
 
-/** GET /:invoiceId/field-access?screen=invoice_details - EDITABLE / READ_ONLY / HIDDEN per field for the signed-in user (unlisted = READ_ONLY) */
+/**
+ * GET /:invoiceId/field-access?screen=invoice_details - `{ screen, admin, fields: [{ fieldKey, access, isDefault }] }`
+ * access = EDITABLE | READ_ONLY | HIDDEN | REQUIRED per field for the signed-in user. GP invoice_details lists every catalog field (108);
+ * a row with isDefault true got the screen default HIDDEN (do not draw it). Other screens default to READ_ONLY (a field not listed = READ_ONLY).
+ * The app role Admin passes everything: every listed field is EDITABLE and `admin` is true.
+ */
 router.get('/:invoiceId/field-access', async (req, res) => {
   const { appModule, invoice } = await loadInvoice(req, res);
   const { screen } = parse(fieldAccessQuery, req.query);
-  res.json(toFieldAccessDto(screen, await service.getInvoiceFieldAccess(appModule, invoice, req.user!.id, screen)));
+  const isAdmin = req.user!.role === 'Admin';
+  res.json(toFieldAccessDto(screen, await service.getInvoiceFieldAccess(appModule, invoice, req.user!.id, screen), isAdmin));
 });
 
 /** GET /:invoiceId/status-history - every status / stage / team move, oldest first */

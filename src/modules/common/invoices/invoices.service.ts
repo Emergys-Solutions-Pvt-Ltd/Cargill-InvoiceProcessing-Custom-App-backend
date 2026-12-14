@@ -11,7 +11,11 @@ import {
   listInvoiceAudit,
   listInvoices,
   updateInvoiceDetails,
+  updateInvoiceFields,
 } from './invoices.dal.js';
+import { gpDetailsFields, toGpFields } from './invoices.gp-fields.js';
+import { rospbuDetailsFields, toRospbuFieldColumns } from './invoices.rospbu-fields.js';
+import { sjoDetailsFields, toSjoFieldColumns } from './invoices.sjo-fields.js';
 import type { InvoiceDetail, InvoiceListFilters, NewInvoice } from './invoices.models.js';
 import { createInvoiceSchema, invoiceDetailsBody, MAX_BULK_INVOICES, type CreateInvoiceInput } from './invoices.schemas.js';
 
@@ -58,8 +62,8 @@ export const createInvoices = (appModule: AppModule, inputs: CreateInvoiceInput[
 // ---- Invoice Details
 
 /** Common Super User fields plus every app's optional section (e.g. sjoFields). */
-export const invoiceDetailsSchema = () =>
-  invoiceDetailsBody.extend(
+export const invoiceDetailsSchema = (appSchema?: AppSchema) =>
+  (appSchema === 'gpp' ? gpDetailsFields : appSchema === 'sjo' ? sjoDetailsFields : appSchema === 'rospbu' ? rospbuDetailsFields : invoiceDetailsBody).extend(
     Object.fromEntries(
       invoiceExtensions()
         .filter((e) => e.detailsSection)
@@ -72,6 +76,7 @@ export const invoiceDetailsSchema = () =>
  * saved first (their validation fails before anything is written), then the common fields.
  */
 export const saveInvoiceDetails = async (appModule: AppModule, invoiceCode: string, userId: string, body: Record<string, unknown>) => {
+  const patchApp = appModule.appSchema === 'gpp' || appModule.appSchema === 'sjo' || appModule.appSchema === 'rospbu';
   const { processId, originCityId, destinationCityId, claimNumber, additionalInfo, ...sections } =
     body as z.infer<typeof invoiceDetailsBody> & Record<string, unknown>;
   for (const ext of invoiceExtensions()) {
@@ -81,6 +86,13 @@ export const saveInvoiceDetails = async (appModule: AppModule, invoiceCode: stri
       throw HttpError.badRequest(`${section.key} can only be saved on ${ext.applicationCode.toUpperCase()} invoices`);
     }
     await section.save(invoiceCode, userId, sections[section.key] as never);
+  }
+  if (patchApp) {
+    // GP / SJO / ROSPBU: a patch of the whitelisted columns; the database checks field access (Admin passes), required, values and version
+    const fields = appModule.appSchema === 'sjo' ? toSjoFieldColumns(body) : appModule.appSchema === 'rospbu' ? toRospbuFieldColumns(body) : toGpFields(body);
+    const expectedVersion = typeof body.expectedVersion === 'number' ? body.expectedVersion : null;
+    if (Object.keys(fields).length > 0) await updateInvoiceFields(appModule.appSchema as 'gpp' | 'sjo' | 'rospbu', invoiceCode, userId, fields, expectedVersion);
+    return getAppInvoice(appModule, invoiceCode);
   }
   // The assignee is not part of Details "Save" any more (assigning is a workflow action); the stored one is kept.
   const { invoice } = await getAppInvoice(appModule, invoiceCode);

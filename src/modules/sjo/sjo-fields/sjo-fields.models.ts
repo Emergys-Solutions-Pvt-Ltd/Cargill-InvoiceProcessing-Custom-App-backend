@@ -18,15 +18,3 @@ export interface SjoFieldsRow {
   urgentInvoice: boolean;
   updatedAt: Date | null;
 }
-
-export interface SjoFieldsInput {
-  countryId: string;
-  businessUnitId: string;
-  erpSystemId: string;
-  idFiscal: string;
-  abNumber: string | null;
-  abName: string | null;
-  flowTurnDown: boolean;
-  criticalVendor: boolean;
-  urgentInvoice: boolean;
-}

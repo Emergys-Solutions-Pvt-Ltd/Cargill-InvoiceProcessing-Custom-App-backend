@@ -8,6 +8,7 @@ import {
   type DbDate,
   type PageColumns,
 } from '../../../core/db/procedures.js';
+import { HttpError } from '../../../core/http/http-error.js';
 import type { AppModule, AppSchema } from '../apps/apps.models.js';
 import { mapAttachmentResult, type AttachmentResult } from '../attachments/attachments.dal.js';
 import type {
@@ -22,6 +23,7 @@ import type {
   NewInvoice,
   SourceEmailRow,
 } from './invoices.models.js';
+import { parseFieldErrors } from './invoices.gp-fields.js';
 
 // ---- Data access: <app>.usp_invoice_* - the same functions exist in each app schema (gpp, sjo,
 // rospbu), generated from database/postgres/common/invoices/templates ----
@@ -268,6 +270,35 @@ export const updateInvoiceDetails = async (appSchema: AppSchema, code: string, u
     p_assigned_user_id: input.assignedUserId,
     p_updated_by: userId,
   });
+};
+
+/**
+ * GP / SJO / ROSPBU Invoice Details "Save" (patch): <app>.usp_invoice_update_fields (gpp, sjo, rospbu) checks the field-access rules of the acting user
+ * (Admin passes), version and values itself; nothing is written when any field fails.
+ * CA400 with a JSON DETAIL becomes 400 { message, details: { formErrors: [], fieldErrors } }; CA404 / CA409 pass through.
+ * Returns rows_affected (0 = nothing changed, no version bump).
+ */
+export const updateInvoiceFields = async (
+  appSchema: 'gpp' | 'sjo' | 'rospbu',
+  code: string,
+  userId: string,
+  fields: Record<string, unknown>,
+  expectedVersion: number | null,
+) => {
+  try {
+    const row = await callFunctionSingleAs<{ rows_affected: number }>(userId, `${appSchema}.usp_invoice_update_fields`, {
+      p_invoice_code: code,
+      p_fields: JSON.stringify(fields),
+      p_updated_by: userId,
+      p_expected_version: expectedVersion,
+    });
+    return row?.rows_affected ?? 0;
+  } catch (err) {
+    const e = err as { code?: string; message?: string; detail?: unknown };
+    const fieldErrors = e.code === 'CA400' ? parseFieldErrors(e.detail) : null;
+    if (fieldErrors) throw HttpError.badRequest(String(e.message), { formErrors: [], fieldErrors });
+    throw err;
+  }
 };
 
 // ---- Audit History: <app>.usp_invoice_audit_list (result type app.udt_invoice_audit_result) ----
