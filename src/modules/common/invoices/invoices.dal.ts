@@ -179,15 +179,29 @@ const toLineItem = (r: LineItemResult): LineItemRow => ({
   subtotalWithVat: r.subtotal_with_vat,
 });
 
+/** PostgreSQL "function does not exist": the database's usp_<app>_invoice_list has no p_process_id yet. */
+const UNDEFINED_FUNCTION = '42883';
+
 export const listInvoices = async (appModule: AppModule, f: InvoiceListFilters) => {
-  // app.udt_invoice_list_result: invoice (jsonb of udt_invoice_result) + paging columns
-  const rows = await callFunction<{ invoice: InvoiceResult } & PageColumns & InvoiceExtensionData>(appRoutine(appModule.appSchema, 'invoice_list'), {
+  // app.udt_invoice_list_result: invoice (jsonb of udt_invoice_result) + paging columns.
+  // p_process_id is sent only when filtering: databases whose list function predates it keep working without it.
+  const args: Record<string, unknown> = {
     p_module_id: appModule.moduleId,
     p_search: f.search || null,
     p_status: f.status,
     p_page: f.page,
     p_page_size: f.limit,
-  });
+  };
+  if (f.processId) args.p_process_id = f.processId;
+  let rows;
+  try {
+    rows = await callFunction<{ invoice: InvoiceResult } & PageColumns & InvoiceExtensionData>(appRoutine(appModule.appSchema, 'invoice_list'), args);
+  } catch (err) {
+    if (f.processId && (err as { code?: string }).code === UNDEFINED_FUNCTION) {
+      throw new HttpError(501, 'The Process filter is not available on this database yet.', { feature: 'processFilter' });
+    }
+    throw err;
+  }
   return { rows: rows.map(({ invoice, total_items, total_pages, page, page_size, ...extensions }) => toInvoice(appModule.appSchema, invoice, extensions)), ...toPageMeta(rows[0], f.limit) };
 };
 

@@ -169,10 +169,14 @@ export const openApiDocument = {
         parameters: [
           { $ref: '#/components/parameters/Search' },
           { name: 'status', in: 'query', schema: { type: 'string', default: 'ALL', enum: ['ALL', 'Pending', 'Approved', 'Processed', 'Rejected'] } },
+          { name: 'processId', in: 'query', schema: { type: 'string', format: 'uuid' }, description: 'Only invoices of this process (GET /master-data/processes/options); empty = every process.' },
           { $ref: '#/components/parameters/Page' },
           { $ref: '#/components/parameters/Limit' },
         ],
-        responses: { 200: json(paged('InvoiceListItem')), ...errors(400, 401, 403, 404) },
+        responses: {
+          200: json(paged('InvoiceListItem')), ...errors(400, 401, 403, 404),
+          501: json(ref('Error'), 'processId given, but the database\'s list function has no process parameter yet (details.feature = "processFilter")'),
+        },
       },
       post: {
         tags: ['Invoices'], summary: 'Create one invoice',
@@ -956,6 +960,7 @@ export const openApiDocument = {
           pdfFileName: nullableString, pdfUrl: { ...nullableString, description: 'Signed, short-lived URL' },
           pdfAttachment: ref('PdfAttachment'),
           assignedUser: ref('NamedRef'),
+          process: ref('NamedRef'),
           sjoFields: ref('SjoFields'),
           sjoDetails: ref('SjoDetails'),
           rospbuDetails: ref('RospbuDetails'),

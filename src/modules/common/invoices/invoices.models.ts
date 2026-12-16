@@ -110,6 +110,8 @@ export interface InvoiceDetail {
 export interface InvoiceListFilters {
   search: string;
   status: string;
+  /** Process filter (app.processes id); null = every process. */
+  processId: string | null;
   page: number;
   limit: number;
 }

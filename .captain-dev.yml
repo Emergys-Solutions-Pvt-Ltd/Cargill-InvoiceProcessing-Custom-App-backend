@@ -19,7 +19,7 @@ secrets:
       version: latest
 database:
   type: postgres
-  version: 16
+  version: 18
   apply_immediately: true
   datadog_metrics: true
 

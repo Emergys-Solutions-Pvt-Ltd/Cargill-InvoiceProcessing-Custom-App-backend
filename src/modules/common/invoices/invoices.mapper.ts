@@ -42,6 +42,7 @@ export const toInvoiceListItem = (row: InvoiceRow) => {
     pdfUrl: pdfAttachment?.url ?? null,
     pdfAttachment,
     assignedUser: row.assignedUserId === null ? null : { id: row.assignedUserId, name: row.assignedUserName },
+    process: row.processId === null ? null : { id: row.processId, name: row.processName },
     ...extensionFields(row, 'listFields'),
   };
 };

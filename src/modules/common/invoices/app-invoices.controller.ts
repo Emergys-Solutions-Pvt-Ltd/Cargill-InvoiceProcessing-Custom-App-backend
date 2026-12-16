@@ -8,7 +8,7 @@ import { bulkCreateSchemaFor, createInvoices, createSchemaFor, listAppInvoices }
 // REST controller - mounted at /api/apps/:appId/invoices (requireAppAccess has resolved res.locals.appModule)
 const router = Router();
 
-/** GET /api/apps/:appId/invoices?search=&status=&page=&limit= */
+/** GET /api/apps/:appId/invoices?search=&status=&processId=&page=&limit= (501 when the database cannot filter by process yet) */
 router.get('/', async (req, res) => {
   const appModule = res.locals.appModule as AppModule;
   const { rows, ...meta } = await listAppInvoices(appModule, parse(invoiceListQuery, req.query));

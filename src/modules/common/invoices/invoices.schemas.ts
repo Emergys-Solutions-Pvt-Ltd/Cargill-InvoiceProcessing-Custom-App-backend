@@ -77,6 +77,8 @@ export const invoiceListQuery = z.object({
     .trim()
     .default('ALL')
     .transform((s) => (s.toUpperCase() === 'ALL' ? 'ALL' : s)),
+  /** Process filter (Invoices grid); empty = every process */
+  processId: z.preprocess((v) => (v === '' ? undefined : v), z.uuid().optional()).transform((v) => v ?? null),
   ...paginationQuery,
 });
 

@@ -26,6 +26,31 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-12-16 — Invoice list: processId filter (Feature: gp-list-filters)
+**Agent:** backend-agent · **Status:** Done · **Handoffs:** H-DB-V3-001 (latam_v3 needs p_process_id)
+
+### What changed
+- `invoices.schemas.ts`: `GET /api/apps/:appId/invoices` takes `processId` (uuid, optional; empty = every process).
+- `invoices.models.ts`, `invoices.dal.ts`: `listInvoices` sends `p_process_id` only when `processId` is given; if the database function has no such parameter (SQLSTATE 42883) it answers `501 { message, details: { feature: 'processFilter' } }` instead of 500. Without `processId` the call is unchanged.
+- `invoices.mapper.ts`: list items carry `process: { id, name } | null`.
+- `core/docs/openapi.ts`: `processId` parameter, 501 response, `InvoiceListItem.process`.
+- `test/unit/invoice-list.test.ts` (new, 5 tests). typecheck clean; `npm test` 285 pass.
+
+### Why
+GP Invoices page filters (Process, Status, search) replacing the View filter.
+
+### Cross-repo impact
+- frontend: GP list uses this endpoint; hides the Process dropdown on 501 `processFilter`.
+- database: legacy `<app>.usp_invoice_list` has `p_process_id`; latam_v3 does not yet (H-DB-V3-001).
+
+### New env vars / dependencies / commands for the user
+- None
+
+### Still to do / known issues
+- Process filter answers 501 on DB_SCHEMA=latam_v3 until H-DB-V3-001 is done.
+
+---
+
 ## 2026-12-10 — Report and view functions called in schema "LATAM_V2" (Feature: invoice-views)
 **Agent:** backend-agent · **Status:** Done · **Handoffs:** None
 
