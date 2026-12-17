@@ -50,7 +50,7 @@ storage:
 depends_on: # https://captain-docs.cglcloud.com/examples/kubernetes/network-policy.html
   default:
     fqdn:
-      - address: lataminvoiceworkflow.cluster-cmqq327qzdqr.us-east-1.rds.amazonaws.com
+      - address: lataminvoiceworkflowdev.cluster-cmqq327qzdqr.us-east-1.rds.amazonaws.com
         protocol: "tcp"
         ports:
         - "5432"
@@ -58,6 +58,6 @@ depends_on: # https://captain-docs.cglcloud.com/examples/kubernetes/network-poli
       - "https://signin.aws.amazon.com"
       - "https://s3.us-east-1.amazonaws.com"
       - "https://sts.us-east-1.amazonaws.com"
-      - "https://lataminvoiceworkflow.s3.us-east-1.amazonaws.com"
+      - "https://lataminvoiceworkflowdev.s3.us-east-1.amazonaws.com"
       - "https://login.microsoftonline.com"
     
