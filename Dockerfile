@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Cargill Custom Apps API - Node.js 22 / Express / TypeScript
+# Cargill LATAM Invoice Workflow API - Node.js 22 / Express / TypeScript
 #   docker build -t cargill-custom-apps-api .
 #   docker run --env-file .env -p 4000:4000 -v "$PWD/storage/attachments:/app/storage/attachments" cargill-custom-apps-api
 #

@@ -16,7 +16,7 @@ router.use(
   '/',
   swaggerUi.serve,
   swaggerUi.setup(undefined, {
-    customSiteTitle: 'Cargill Custom Apps API',
+    customSiteTitle: 'Cargill LATAM Invoice Workflow API',
     swaggerOptions: { url: '/api/docs/openapi.json', persistAuthorization: true, displayRequestDuration: true },
   }),
 );

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Cargill Custom Apps API - Node.js 22 / Express / TypeScript (STG image)
+# Cargill LATAM Invoice Workflow API - Node.js 22 / Express / TypeScript (STG image)
 # Same image as Dockerfile: environment-specific settings come from the runtime environment
 # (DB_*, JWT_SECRET, ... via --env-file / secrets), never from the image. Keep in sync with Dockerfile.
 #   docker build -f Dockerfile.STG -t cargill-custom-apps-api:stg .

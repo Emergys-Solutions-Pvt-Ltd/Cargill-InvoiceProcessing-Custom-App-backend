@@ -32,7 +32,7 @@ const itemId = { name: 'id', in: 'path', required: true, schema: { type: 'string
 export const openApiDocument = {
   openapi: '3.0.3',
   info: {
-    title: 'Cargill Custom Apps API',
+    title: 'Cargill LATAM Invoice Workflow API',
     version: '1.0.0',
     description: [
       'REST API for the Cargill payment-processing apps (GP, SJO, ROSPBU).',

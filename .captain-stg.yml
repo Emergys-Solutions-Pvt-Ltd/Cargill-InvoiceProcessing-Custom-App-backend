@@ -1,9 +1,9 @@
 ---
 kind: kubernetes
 type: api # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#kind-type
-app: lataminvoiceworkflow-stg-be
+app: lataminvoiceworkflowstgbe
 team: lataminvoiceworkflow # https://harbourmaster-docs.cglcloud.com/team/overview.html
-docker_image: lataminvoiceworkflow/lataminvoiceworkflow-stg-be # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#docker-image
+docker_image: lataminvoiceworkflow/lataminvoiceworkflowstgbe # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#docker-image
 internal:  true # https://captain-docs.cglcloud.com/examples/kubernetes/internal-public.html
 replicas: 2 # https://captain-docs.cglcloud.com/examples/kubernetes/scaling/replicas.html
 container_port: 3000 # https://captain-docs.cglcloud.com/guides/tutorials/hello_captain/tutorial.html#container-port

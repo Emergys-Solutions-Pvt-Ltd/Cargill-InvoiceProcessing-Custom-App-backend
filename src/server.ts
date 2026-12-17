@@ -5,7 +5,7 @@ import { startBackgroundSync, stopBackgroundSync } from './modules/common/integr
 import { startMailboxPolling, stopMailboxPolling } from './modules/common/mailbox/index.js';
 
 const server = createApp().listen(env.PORT, () => {
-  console.log(`Cargill Custom Apps API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  console.log(`Cargill LATAM Invoice Workflow API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   // Invoice synchronization (SAP ...) and mailbox polling run in this process unless a dedicated worker is deployed
   if (env.SYNC_WORKER_ENABLED) {
     startBackgroundSync();

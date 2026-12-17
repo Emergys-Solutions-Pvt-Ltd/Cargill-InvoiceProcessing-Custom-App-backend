@@ -1,4 +1,4 @@
-# Cargill Custom Apps – REST API
+# Cargill LATAM Invoice Workflow – REST API
 
 Node.js + Express 5 + TypeScript API backing the screens in `../frontend`
 (Login, Invoices, Invoice Detail, App Admin Configuration, Settings / User Access Management).

@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Cargill Custom Apps API",
+    "title": "Cargill LATAM Invoice Workflow API",
     "version": "1.0.0",
     "description": "REST API for the Cargill payment-processing apps (GP, SJO, ROSPBU).\n\n**Auth**: call `POST /auth/login` (or `POST /auth/sso` with a Microsoft Entra ID token), then click **Authorize** and paste the returned `token`.\nSessions end on `POST /auth/logout` or after SESSION_IDLE_TIMEOUT_MINUTES (default 30) without API calls.\nDemo users (password `password`): `admin@cargill.com` (Admin), `GP.user@cargill.com`, `sjo.user@cargill.com`, `rospbu.user@cargill.com`.\n\n**Errors** are `{ \"message\": \"...\" }`; validation errors also carry `details`.\nDatabase function errors map CA400 → 400, CA404 → 404, CA409 → 409.\n\n[Download this OpenAPI JSON](/api/docs/openapi.json?download=1)"
   },

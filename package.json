@@ -2,7 +2,7 @@
   "name": "cargill-custom-apps-api",
   "version": "1.0.0",
   "private": true,
-  "description": "REST API for Cargill Custom Apps (payment processing)",
+  "description": "REST API for Cargill LATAM Invoice Workflow (payment processing)",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",

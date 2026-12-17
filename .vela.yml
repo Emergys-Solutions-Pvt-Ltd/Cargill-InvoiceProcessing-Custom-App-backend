@@ -15,7 +15,7 @@ steps:
     parameters:
       dockerfile: ./Dockerfile.DEV
       team: lataminvoiceworkflow
-      repo: lataminvoiceworkflow-dev-be
+      repo: lataminvoiceworkflowdevbe
       tags:
         - ${VELA_BUILD_COMMIT:0:7}
 
@@ -28,7 +28,7 @@ steps:
     parameters:
       dockerfile: ./Dockerfile.UAT
       team: lataminvoiceworkflow
-      repo: lataminvoiceworkflow-stg-be
+      repo: lataminvoiceworkflowstgbe
       tags:
         - ${VELA_BUILD_COMMIT:0:7}
 
@@ -41,7 +41,7 @@ steps:
     parameters:
       dockerfile: ./Dockerfile
       team: lataminvoiceworkflow
-      repo: lataminvoiceworkflow-be
+      repo: lataminvoiceworkflowbe
       tags:
         - ${VELA_BUILD_COMMIT:0:7}
  
