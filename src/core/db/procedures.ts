@@ -3,7 +3,7 @@ import { LEGACY_ROUTINES } from './legacy-routines.js';
 import { pool } from './pool.js';
 
 /**
- * Thin wrapper around the usp_* PostgreSQL functions (see database/postgres/<module>/procedures).
+ * Thin wrapper around the usp_* PostgreSQL functions (see database/postgres/latam_v3/functions).
  * name: the LATAM_V3 routine name, `usp_x` (common routines keep their name; the per-app ones carry the app: `usp_gpp_invoice_list`,
  * built with appRoutine). The schema is NOT part of the name: DB_SCHEMA decides it (default `latam_v3`, the single schema).
  * DB_SCHEMA=legacy is the revert switch: the name is mapped back to the call the old schemas know (legacy-routines.ts).

@@ -14,7 +14,7 @@ const STORAGE_ERROR_STATUS: Record<StorageErrorCode, number> = {
   FAILED: 500,
 };
 
-// app.usp_* functions RAISE with SQLSTATE 'CA' + HTTP status (see database/postgres/README.md)
+// app.usp_* functions RAISE with SQLSTATE 'CA' + HTTP status (see database/postgres/README.md; functions in database/postgres/latam_v3/functions)
 const FUNCTION_ERROR_STATUS: Record<string, number> = { CA400: 400, CA404: 404, CA409: 409 };
 // PostgreSQL SQLSTATEs
 const UNIQUE_VIOLATION = '23505';

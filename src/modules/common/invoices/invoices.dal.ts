@@ -17,7 +17,7 @@ import type {
 import { parseFieldErrors } from './invoices.gp-fields.js';
 
 // ---- Data access: <app>.usp_invoice_* - the same functions exist in each app schema (gpp, sjo,
-// rospbu), generated from database/postgres/common/invoices/templates ----
+// rospbu), generated from database/postgres/tools/templates ----
 
 // ---- Function result shapes (app.udt_*_result) ----
 

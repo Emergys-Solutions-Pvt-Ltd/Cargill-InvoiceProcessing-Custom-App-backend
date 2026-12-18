@@ -150,9 +150,7 @@ stateDiagram-v2
 
 ## 6. Database changes
 
-New scripts (idempotent, through `deploy_schema.sql`): `common/integrations/tables/23_integrations.sql` …
-`common/integrations/tables/28_integration_audit_log.sql`, response types `udt_integration_*`, functions under
-`common/integrations/procedures/`.
+New scripts (idempotent, through `deploy_schema.sql`), all under `database/postgres/latam_v3/`: tables `tables/app_integrations.sql` to `tables/app_integration_audit_log.sql`, response types `types/udt_integration_*`, functions `functions/usp_integration_*` and `functions/usp_sync_*`.
 
 ```mermaid
 erDiagram

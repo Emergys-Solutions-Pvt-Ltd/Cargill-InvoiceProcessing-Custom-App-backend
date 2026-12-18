@@ -23,7 +23,7 @@ The spec is maintained by hand in [`src/core/docs/openapi.ts`](src/core/docs/ope
    ```bash
    export PGPASSWORD='<password>'
    psql "host=<host> port=5432 dbname=postgres user=<user> sslmode=require" -f ../database/postgres/reset_schema.sql
-   psql "host=<host> port=5432 dbname=postgres user=<user> sslmode=require" -f ../database/postgres/seed.sql
+   psql "host=<host> port=5432 dbname=postgres user=<user> sslmode=require" -f ../database/postgres/seed/seed.sql
    ```
    Later schema changes are applied with `deploy_schema.sql`, which never drops data.
 2. Configure: copy `.env.example` to `.env` and fill in the database connection and secrets.
