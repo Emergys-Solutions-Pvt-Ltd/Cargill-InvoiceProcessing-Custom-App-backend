@@ -310,6 +310,17 @@ export const openApiDocument = {
         },
       },
     },
+    '/apps/{appId}/processes/options': {
+      parameters: [{ $ref: '#/components/parameters/AppId' }],
+      get: {
+        tags: ['Apps'], summary: 'Processes (GP) / invoice types (SJO, ROSPBU) linked to this app, active only',
+        description: 'For the Process filter of the invoice list: the id is what GET /apps/{appId}/invoices?processId= takes. Any user with access to the app (the admin list is GET /apps/{appId}/workflow/processes).',
+        responses: {
+          200: json({ type: 'array', items: { type: 'object', properties: { id: { type: 'string', format: 'uuid' }, name: { type: 'string' } } } }),
+          ...errors(401, 403, 404),
+        },
+      },
+    },
     '/apps/{appId}/users': {
       parameters: [{ $ref: '#/components/parameters/AppId' }],
       get: {

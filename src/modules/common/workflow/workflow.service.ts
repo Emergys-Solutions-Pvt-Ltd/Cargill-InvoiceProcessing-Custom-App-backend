@@ -17,6 +17,10 @@ export const appOf = (appModule: AppModule) => appModule.applicationCode;
 export const getWorkflowSettings = (m: AppModule) => dal.getSettings(appOf(m));
 export const listTeams = (m: AppModule, includeInactive: boolean) => dal.listTeams(appOf(m), includeInactive);
 export const listProcesses = (m: AppModule, includeInactive: boolean) => dal.listProcesses(appOf(m), includeInactive);
+/** Active processes / invoice types linked to the app as { id, name } (id = app processes id, as the invoice list's processId filter takes it). Any user of the app. */
+export const toProcessOptions = (rows: { id: string; name: string; isActive: boolean }[]) =>
+  rows.filter((r) => r.isActive).map((r) => ({ id: r.id, name: r.name }));
+export const listProcessOptions = async (m: AppModule) => toProcessOptions(await dal.listProcesses(appOf(m), false));
 export const listRoles = (m: AppModule, includeInactive: boolean) => dal.listRoles(appOf(m), includeInactive);
 export const listStates = (m: AppModule, kind: string | null, includeInactive: boolean) => dal.listStates(appOf(m), kind, includeInactive);
 export const listTransitions = (m: AppModule, filter: Record<string, unknown>, page: number, limit: number) =>

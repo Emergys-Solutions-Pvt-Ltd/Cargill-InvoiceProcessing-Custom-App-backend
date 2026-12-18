@@ -9,6 +9,7 @@ import reportRoutes from '../reports/reports.controller.js';
 import workflowAdminRoutes from '../workflow/workflow-admin.controller.js';
 import workflowInvoiceRoutes from '../workflow/workflow-invoice.controller.js';
 import type { AppModule } from './apps.models.js';
+import { listProcessOptions } from '../workflow/workflow.service.js';
 import { listAssignableUsers, listVisibleApplications } from './apps.service.js';
 
 // REST controller - mounted at /api/apps
@@ -22,6 +23,11 @@ router.get('/', async (req, res) => {
 /** GET /api/apps/:appId/users - active users an invoice of this app can be assigned to (users granted the app, plus admins). */
 router.get('/:appId/users', requireAppAccess, async (_req, res) => {
   res.json(await listAssignableUsers(res.locals.appModule as AppModule));
+});
+
+/** GET /api/apps/:appId/processes/options - active processes / invoice types linked to the app, [{ id, name }] (Process dropdown of the invoice list; any user of the app). */
+router.get('/:appId/processes/options', requireAppAccess, async (_req, res) => {
+  res.json(await listProcessOptions(res.locals.appModule as AppModule));
 });
 
 // List / create, then one invoice (/:invoiceId...) - invoices live in the app's own tables
