@@ -26,6 +26,33 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-12-18 — API points at schema `latam`; legacy mode removed (Feature: latam-rename)
+**Agent:** backend-agent · **Status:** Done (code + tests; hosted restart pending) · **Handoffs:** H-PO-PB-021, H-PO-ALL-016
+
+### What changed
+- `src/core/config/env.ts` (protected; change approved by the user) — the `DB_SCHEMA` variable is removed (there is one schema, so nothing to configure). A leftover `DB_SCHEMA=...` line in an `.env` is ignored.
+- `src/core/db/procedures.ts` (protected; approved) — every call is `latam.<name>`; the `legacy` mode, `DbSchemaMode`, `qualify` and the name mapping are gone.
+- `src/core/db/legacy-routines.ts` — deleted (generated map for the old schemas).
+- `src/core/http/error-handler.ts` (protected; approved) — comment only.
+- `.env.example` — `DB_SCHEMA` lines removed. `README.md`, `CLAUDE.md`, `docs/email-inbox-plan.md`, `docs/integrations/ARCHITECTURE.md` — `latam_v3` -> `latam`, legacy-mode text removed.
+- Tests: `procedures.test.ts` (legacy-mode tests removed; the routine-name scan now checks every routine the code calls passes the whitelist and builds `latam.<name>`), `workflow.test.ts`, `invoice-audit.test.ts`, `invoice-list.test.ts` (`latam_v3` -> `latam`).
+- `apps.dal.ts` `db_schema` / `AppSchema` kept: it is the app key (gpp | sjo | rospbu) that builds `usp_<app>_*`, not the legacy switch. API, openapi and `shared/api-contract.json` unchanged. Older entries that say `latam_v3` are history.
+
+### Why
+The database schema `latam_v3` is renamed to `latam` (plan H-PO-ALL-016) and the single-schema layout is final; the revert switch is no longer wanted.
+
+### Cross-repo impact
+- database: schema renamed to `latam` (data kept; local + hosted). This backend only works against a database that has the `latam` schema: restart it after the database rename, not before.
+- frontend: none (API unchanged).
+
+### New env vars / dependencies / commands for the user
+- Removed: `DB_SCHEMA`. If `.env` sets it, delete the line (it is ignored, nothing breaks).
+
+### Still to do / known issues
+- Hosted restart + smoke test (GP / SJO / ROSPBU lists, detail, `/apps/:appId/processes/options`, reports list) after PD's hosted rename.
+
+---
+
 ## 2026-12-18 — GET /api/apps/:appId/processes/options (Feature: gp-list-filters)
 **Agent:** backend-agent · **Status:** Done · **Handoffs:** H-PO-PB-019, H-PB-PF-013, H-PB-PO-019 · **Commit:** 7a5f867
 

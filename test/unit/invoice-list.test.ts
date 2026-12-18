@@ -39,7 +39,7 @@ describe('listInvoices: the process parameter', () => {
 
   it('answers 501 (processFilter) when the database function has no process parameter yet', async () => {
     mock.method(pool, 'query', async () => {
-      throw Object.assign(new Error('function latam_v3.usp_gpp_invoice_list(...) does not exist'), { code: '42883' });
+      throw Object.assign(new Error('function latam.usp_gpp_invoice_list(...) does not exist'), { code: '42883' });
     });
     await assert.rejects(listInvoices(GP, { ...filters, processId: PROCESS }), (err: unknown) => {
       assert.ok(err instanceof HttpError);

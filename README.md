@@ -54,7 +54,7 @@ src/
   app.ts, server.ts, worker.ts   Express app + bootstrap, dedicated sync worker (npm run worker)
   core/                     infrastructure shared by every module
     config/env.ts           zod-validated environment
-    db/                     pg pool (+ DATE / NUMERIC / BIGINT parsing), callFunction() for usp_* (`usp_x`; the schema comes from DB_SCHEMA, default latam_v3)
+    db/                     pg pool (+ DATE / NUMERIC / BIGINT parsing), callFunction() for usp_* (`usp_x`; always in schema `latam`)
     http/                   error handler, HttpError, request validation, pagination
     utils/                  formatting, signed file URLs
     docs/                   OpenAPI document + Swagger UI routes
@@ -120,16 +120,12 @@ and record-level errors, and re-runs never create duplicates.
 
 ## Data access
 
-All data access goes through the `usp_*` PostgreSQL functions of the single schema `latam_v3` (database repo, branch latam-v3);
+All data access goes through the `usp_*` PostgreSQL functions of the single schema `latam` (database repo);
 the only inline SQL is the `SELECT 1` health check and the actor `set_config`.
 `callFunction('usp_user_list', { p_search: 'x', p_page: 1 })` runs
-`SELECT * FROM latam_v3.usp_user_list(p_search => $1, p_page => $2)` with bound parameters. Function and
+`SELECT * FROM latam.usp_user_list(p_search => $1, p_page => $2)` with bound parameters. Function and
 argument names are checked against a whitelist pattern (`^usp_[a-z0-9_]+$`, no schema in the name). Per-app routines carry the app:
 `appRoutine('gpp', 'invoice_list')` = `usp_gpp_invoice_list` (app key = `appSchema`: gpp | sjo | rospbu).
-
-**`DB_SCHEMA`** (env, `latam_v3` default | `legacy`): `legacy` is the revert switch to the old schemas (app, app_auth, gpp, sjo, rospbu, "LATAM_V2").
-Each routine name is mapped back to its old call through `src/core/db/legacy-routines.ts` (generated from `shared/project-details/latam-v3/BACKEND-ROUTINE-MAP.csv`);
-no code change, restart the API. The old schemas stay in the database untouched.
 
 - ID and code lists are passed as PostgreSQL arrays. Bulk invoices go as a JSON array whose keys match
   `app.udt_invoice_input` (`udtInvoiceInput()` in `db/procedures.ts`).

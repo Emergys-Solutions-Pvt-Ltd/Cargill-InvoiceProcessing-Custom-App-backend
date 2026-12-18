@@ -1,41 +1,29 @@
-import { env } from '../config/env.js';
-import { LEGACY_ROUTINES } from './legacy-routines.js';
 import { pool } from './pool.js';
 
 /**
- * Thin wrapper around the usp_* PostgreSQL functions (see database/postgres/latam_v3/functions).
- * name: the LATAM_V3 routine name, `usp_x` (common routines keep their name; the per-app ones carry the app: `usp_gpp_invoice_list`,
- * built with appRoutine). The schema is NOT part of the name: DB_SCHEMA decides it (default `latam_v3`, the single schema).
- * DB_SCHEMA=legacy is the revert switch: the name is mapped back to the call the old schemas know (legacy-routines.ts).
+ * Thin wrapper around the usp_* PostgreSQL functions (see database/postgres/latam/functions).
+ * name: the routine name, `usp_x` (common routines keep their name; the per-app ones carry the app: `usp_gpp_invoice_list`,
+ * built with appRoutine). The only schema is `latam`: every call is `latam.<name>`.
  * Arguments are passed with named notation (p_name => $n) so their order does not matter.
  * Each row has the shape of a udt_*_result type, with snake_case column names.
  */
 const FUNCTION_NAME = /^usp_[a-z0-9_]+$/;
 const ARG_NAME = /^p_[a-z0-9_]+$/;
-const OLD_SCHEMA_CALL = /^(?:(app|app_auth|gpp|sjo|rospbu|LATAM_V2)\.)?usp_[a-z0-9_]+$/;
 
 /** The per-app routine name: appRoutine('gpp', 'invoice_list') = 'usp_gpp_invoice_list' (appKey = the app key gpp | sjo | rospbu). */
 export const appRoutine = (appKey: string, routine: string) => `usp_${appKey}_${routine}`;
 
-export type DbSchemaMode = 'latam_v3' | 'legacy';
-
-/** The SQL name of a routine for the chosen layout (whitelisted names only; an upper-case schema is quoted or PostgreSQL folds it to lower case). */
-const qualify = (name: string, mode: DbSchemaMode) => {
-  if (mode === 'latam_v3') return `latam_v3.${name}`;
-  const old = LEGACY_ROUTINES[name];
-  if (!old || !OLD_SCHEMA_CALL.test(old)) throw new Error(`No legacy routine for: ${name}`);
-  const [schema, fn] = old.includes('.') ? old.split('.') : ['app', old];
-  return schema === schema.toLowerCase() ? `${schema}.${fn}` : `"${schema}".${fn}`;
-};
+/** The schema of every routine. */
+const SCHEMA = 'latam';
 
 /** Validated `SELECT * FROM <schema>.usp_x(p_a => $1, ...)` and its values (exported for the unit tests). */
-export const functionCall = (name: string, args: Record<string, unknown>, mode: DbSchemaMode = env.DB_SCHEMA) => {
+export const functionCall = (name: string, args: Record<string, unknown>) => {
   if (!FUNCTION_NAME.test(name)) throw new Error(`Invalid function name: ${name}`);
   const keys = Object.keys(args);
   for (const key of keys) if (!ARG_NAME.test(key)) throw new Error(`Invalid argument name: ${key}`);
 
   const argList = keys.map((key, i) => `${key} => $${i + 1}`).join(', ');
-  return { sql: `SELECT * FROM ${qualify(name, mode)}(${argList})`, values: keys.map((k) => args[k]) };
+  return { sql: `SELECT * FROM ${SCHEMA}.${name}(${argList})`, values: keys.map((k) => args[k]) };
 };
 
 export const callFunction = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T[]> => {

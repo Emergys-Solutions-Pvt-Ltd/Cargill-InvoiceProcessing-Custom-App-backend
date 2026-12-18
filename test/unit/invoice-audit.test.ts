@@ -21,11 +21,11 @@ const fakeClient = (failOn?: string) => {
 describe('queryAsActor (who made a change, for the invoice Audit History)', () => {
   it('sets app.user_id for the transaction only, then runs the statement and commits', async () => {
     const { client, calls } = fakeClient();
-    const rows = await queryAsActor(client, ACTOR, 'SELECT * FROM latam_v3.usp_gpp_invoice_update_status(p_invoice_code => $1)', ['GP-1']);
+    const rows = await queryAsActor(client, ACTOR, 'SELECT * FROM latam.usp_gpp_invoice_update_status(p_invoice_code => $1)', ['GP-1']);
     assert.deepEqual(rows, [{ ok: 1 }]);
     assert.deepEqual(
       calls.map((c) => c.sql),
-      ['BEGIN', "SELECT set_config('app.user_id', $1, true)", 'SELECT * FROM latam_v3.usp_gpp_invoice_update_status(p_invoice_code => $1)', 'COMMIT'],
+      ['BEGIN', "SELECT set_config('app.user_id', $1, true)", 'SELECT * FROM latam.usp_gpp_invoice_update_status(p_invoice_code => $1)', 'COMMIT'],
     );
     assert.deepEqual(calls[1].values, [ACTOR]);
     assert.deepEqual(calls[2].values, ['GP-1']);
@@ -33,7 +33,7 @@ describe('queryAsActor (who made a change, for the invoice Audit History)', () =
 
   it('rolls back and rethrows when the function fails', async () => {
     const { client, calls } = fakeClient('usp_gpp_invoice');
-    await assert.rejects(queryAsActor(client, ACTOR, 'SELECT * FROM latam_v3.usp_gpp_invoice_update_status()', []), /db error/);
+    await assert.rejects(queryAsActor(client, ACTOR, 'SELECT * FROM latam.usp_gpp_invoice_update_status()', []), /db error/);
     assert.equal(calls.at(-1)?.sql, 'ROLLBACK');
     assert.ok(!calls.some((c) => c.sql === 'COMMIT'));
   });

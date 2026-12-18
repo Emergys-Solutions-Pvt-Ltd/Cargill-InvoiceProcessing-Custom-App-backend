@@ -25,8 +25,7 @@ Node >=20 (Docker uses 22). Raw `pg`, no ORM. zod validation. JWT auth. Swagger 
 
 ## Data access
 - Only `callFunction` / `callFunctionSingle` (`src/core/db/procedures.ts`) calling `usp_*` with named parameters. No schema in the name:
-  `DB_SCHEMA` (default `latam_v3`, the single schema) qualifies it; per-app routines use `appRoutine(appKey, 'invoice_list')` = `usp_gpp_invoice_list`.
-  `DB_SCHEMA=legacy` maps back to the old schemas (`legacy-routines.ts`, generated; revert switch).
+  `procedures.ts` qualifies it with the single schema `latam`; per-app routines use `appRoutine(appKey, 'invoice_list')` = `usp_gpp_invoice_list`.
   No inline SQL. Business rules live in the DB functions.
 - In each `*.dal.ts`: private `*Result` interfaces (snake_case) + `toX` mappers → camelCase.
 - After a DB function/type change: update the `*Result` interface and mapper.

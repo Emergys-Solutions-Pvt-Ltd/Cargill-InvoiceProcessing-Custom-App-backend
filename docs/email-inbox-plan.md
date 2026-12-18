@@ -35,9 +35,9 @@ The "Invoice Source Email" commit (`3baa4df`) only **displays** an email that is
 
 | Need | Already in the project | Can we reuse it? |
 |---|---|---|
-| Store the source email of an invoice | `database/postgres/latam_v3/tables/<app>_invoice_source_emails.sql` (one per app: gpp, sjo, rospbu) | ⚠️ Only partly. It requires `invoice_id NOT NULL`, so the email can only be saved *after* the invoice exists. Use it as the **final** destination when an invoice is created. |
-| Store attachments | `latam_v3/tables/invoice_attachments.sql` (`invoice_id NOT NULL`) and the `STORAGE_DIR` folder | ⚠️ Reuse `STORAGE_DIR`. Use the table only after the invoice is created. |
-| Read invoice + email + attachments | `latam_v3/functions/usp_<app>_invoice_get_by_code.sql` | ✅ Unchanged |
+| Store the source email of an invoice | `database/postgres/latam/tables/<app>_invoice_source_emails.sql` (one per app: gpp, sjo, rospbu) | ⚠️ Only partly. It requires `invoice_id NOT NULL`, so the email can only be saved *after* the invoice exists. Use it as the **final** destination when an invoice is created. |
+| Store attachments | `latam/tables/invoice_attachments.sql` (`invoice_id NOT NULL`) and the `STORAGE_DIR` folder | ⚠️ Reuse `STORAGE_DIR`. Use the table only after the invoice is created. |
+| Read invoice + email + attachments | `latam/functions/usp_<app>_invoice_get_by_code.sql` | ✅ Unchanged |
 | Show PDFs in the browser without a login token | `backend/src/utils/fileUrl.ts`, `backend/src/modules/files/files.routes.ts` | ✅ Same pattern, one new route |
 | Background process and timer | `backend/src/worker.ts`, `backend/src/integrations/jobs/sync-scheduler.ts` | ✅ Starts the mailbox poller |
 | OAuth client-credentials tokens | `backend/src/integrations/core/auth/strategies.ts` | ✅ Works for Microsoft Graph |
@@ -45,7 +45,7 @@ The "Invoice Source Email" commit (`3baa4df`) only **displays** an email that is
 | Encrypted credential storage | `backend/src/integrations/core/secrets/secret-store.ts` | ✅ |
 | Logger | `backend/src/integrations/core/logger.ts` | ✅ |
 | Database call pattern | `backend/src/db/procedures.ts` (`callFunction`) + repository + mapper | ✅ Same pattern |
-| Invoice creation | `latam_v3/functions/usp_<app>_invoice_create_batch.sql` | ✅ Called from "Create invoice from email" |
+| Invoice creation | `latam/functions/usp_<app>_invoice_create_batch.sql` | ✅ Called from "Create invoice from email" |
 | PDF viewer UI | `frontend/src/components/InvoicePdfViewer.jsx` | ✅ Copy into a generic viewer |
 | Email preview popup | `frontend/src/components/SourceEmailPreview.jsx` | ✅ Almost as-is |
 | Paging, modal | `frontend/src/components/Pager.jsx`, `Modal.jsx`, `backend/src/utils/pagination.ts` | ✅ |
@@ -113,7 +113,7 @@ The backend reads the mailbox through the **Microsoft Graph API**. This is not t
 
 ## 4. Database: `Cargill-InvoiceProcessing-Custom-App-database/postgres/`
 
-> Paths in this section are the original plan. Built files now live flat in `postgres/latam_v3/{tables,types,functions}` (e.g. `app_mailboxes.sql`, `usp_mailbox_*.sql`); tests in `postgres/tests`, seeds in `postgres/seed`.
+> Paths in this section are the original plan. Built files now live flat in `postgres/latam/{tables,types,functions}` (e.g. `app_mailboxes.sql`, `usp_mailbox_*.sql`); tests in `postgres/tests`, seeds in `postgres/seed`.
 
 Received emails go into a separate **inbox (staging) area**, because the existing tables require an invoice. When an invoice is created, the email is copied into the existing tables.
 
