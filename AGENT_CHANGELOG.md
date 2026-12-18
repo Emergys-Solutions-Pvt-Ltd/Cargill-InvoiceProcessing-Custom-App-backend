@@ -26,6 +26,80 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-12-18 — GET /api/apps/:appId/processes/options (Feature: gp-list-filters)
+**Agent:** backend-agent · **Status:** Done · **Handoffs:** H-PO-PB-019, H-PB-PF-013, H-PB-PO-019 · **Commit:** 7a5f867
+
+### What changed
+- `src/modules/common/apps/apps.controller.ts` — new `GET /api/apps/:appId/processes/options` (authenticate + `requireAppAccess`: any user of the app, not admin only).
+- `src/modules/common/workflow/workflow.service.ts` — `listProcessOptions` / `toProcessOptions`: active processes (GP) / invoice types (SJO, ROSPBU) linked to the app as `[{ id, name }]`. `id` is `app_processes.id`, what `?processId=` of the invoice list takes. Reuses `usp_application_process_list` (`p_include_inactive = false`); no new SQL.
+- `src/core/docs/openapi.ts`, `README.md` — route documented; `shared/api-contract.json` re-exported (outside this repo).
+- `test/unit/process-options.test.ts` (new, 2 tests). typecheck + `tsc -p scripts` clean; `npm test` 287 pass.
+
+### Why
+The invoice-list Process dropdown showed all 13 master-data processes, 7 of them not linked to GP (0 rows). The linked list `GET /workflow/processes` is admin only.
+
+### Cross-repo impact
+- database: no change (function already existed). Hosted `latam_v3` has `p_process_id` on `usp_gpp/sjo/rospbu_invoice_list` since 71db74e, so `?processId=` answers 200 there (the 501 below no longer occurs on hosted).
+- frontend: Process dropdown reads this route (cc307fd); detail pickers dcf43c3.
+
+### New env vars / dependencies / commands for the user
+- None
+
+### Still to do / known issues
+- Live check on hosted `latam_v3` done: GP 6 processes, SJO 3, ROSPBU 3 (same ids as SJO); 403 without app access, 401 without token, 404 unknown app.
+
+---
+
+## 2026-12-18 — DB file paths in comments and docs follow the latam_v3 layout (Feature: db-restructure)
+**Agent:** backend-agent · **Status:** Done · **Handoffs:** H-PO-PB-017, H-PD-ALL-001 · **Commit:** 2e33cf4
+
+### What changed
+- `src/core/db/procedures.ts`, `src/core/http/error-handler.ts`, `src/modules/common/invoices/invoices.dal.ts` — comments point to `database/postgres/latam_v3/functions` and `database/postgres/tools/templates`.
+- `docs/email-inbox-plan.md`, `docs/integrations/ARCHITECTURE.md`, `README.md` — file paths updated (flat `latam_v3/{tables,types,functions}`, `seed/seed.sql`). `deploy_schema.sql`, `reset_schema.sql`, `tests/` did not move.
+- No code behaviour change; typecheck clean, `npm test` 285 pass. Old entries below are history and unchanged.
+
+### Why
+The database repo was restructured to `postgres/latam_v3/*` (flat), `seed/`, `migrations/`, `tools/` (PD map: `shared/project-details/latam-v3/DB-PATH-MAP.csv`).
+
+### Cross-repo impact
+- database: restructure commit 5284bf4; schema and function signatures unchanged, no backend action needed.
+
+### New env vars / dependencies / commands for the user
+- None
+
+### Still to do / known issues
+- `docs/integrations/OPERATIONS.md` still names `database/postgres/deploy_schema.sql` and `tests/` (paths unchanged, still valid).
+
+---
+
+## 2026-12-15 — API switched to the latam_v3 single schema (Feature: latam-v3)
+**Agent:** backend-agent · **Status:** Done · **Handoffs:** H-PO-PB-013, H-PB-PF-012, H-PO-PB-014, H-PO-PB-015 · **Commit:** 0017d07
+
+### What changed
+- `src/core/config/env.ts`, `.env.example` — new `DB_SCHEMA` (`latam_v3` default | `legacy` revert switch).
+- `src/core/db/procedures.ts` — functions are qualified by `DB_SCHEMA`; `appRoutine(app, 'x')` = `usp_<app>_x` (per-app routines `usp_gpp_*`, `usp_sjo_*`, `usp_rospbu_*`, incl. attachments).
+- `src/core/db/legacy-routines.ts` (new, GENERATED from `latam-v3/BACKEND-ROUTINE-MAP.csv`, 152 entries; do not hand-edit) — maps names back to the old schemas when `DB_SCHEMA=legacy`.
+- Call sites in 7 dal files (users, attachments, storage-attachment-store, invoice-views, invoices, reports, ccpp) use `appRoutine` / no schema in the name.
+- `src/modules/common/invoices/invoices.field-mask.ts` — fix: the masking no longer nulls identity fields (`id`, `invoice_code`, `row_version`, `status`, ...) for GP team users (H-PO-PB-014).
+- Tests: `procedures`, `field-mask`, `invoice-audit`, `workflow` updated; 280 pass. API, openapi and `shared/api-contract.json` unchanged.
+
+### Why
+LATAM_V3 rebuild: one schema `latam_v3` instead of `app` + per-app schemas.
+
+### Cross-repo impact
+- database: schema `latam_v3` and `usp_<app>_*` names (PD); parity checked in both modes on LOCAL (1,444 keys, 19 explained differences, H-PB-PO-007).
+- frontend: none (API unchanged).
+- ops: set `DB_SCHEMA` only to revert (`legacy`).
+
+### New env vars / dependencies / commands for the user
+- `DB_SCHEMA` (`latam_v3` default | `legacy`). Added to `.env.example` and `env.ts`.
+
+### Still to do / known issues
+- Worker, sync dry run, mailbox poll, SJO bulk and transitions were not covered by the parity run.
+- `docs/integrations/ARCHITECTURE.md` was updated to the new names.
+
+---
+
 ## 2026-12-16 — Invoice list: processId filter (Feature: gp-list-filters)
 **Agent:** backend-agent · **Status:** Done · **Handoffs:** H-DB-V3-001 (latam_v3 needs p_process_id)
 
