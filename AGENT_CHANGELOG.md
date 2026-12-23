@@ -26,6 +26,65 @@ Written for a future developer who has no context.
 
 ---
 
+## 2026-12-23 — Schema `latam_final` renamed to `latam`: wording repointed (Feature: latam-final-switch)
+**Agent:** backend-agent · **Status:** Partial (env.ts / procedures.ts comments wait for the user's approval) · **Handoffs:** H-PO-PB-PF-022
+
+### What changed
+- `.env.example`, `src/core/docs/openapi.ts`, `src/modules/gpp/ccpp/ccpp.schemas.ts`, `test/unit/procedures.test.ts` — text only: `latam_final` -> `latam`. No behaviour change.
+- Entries below that say `latam_final` are history: that schema is now called `latam`; `DB_SCHEMA` (default `latam`) stays as an optional override.
+
+## 2026-12-22 — fieldErrorCodes next to fieldErrors in 400 responses (Feature: latam-final-switch)
+**Agent:** backend-agent (B2) · **Status:** Done, live check pending (uncommitted) · **Handoffs:** H-OR-BE-013, H-DB-BE-018
+
+### What changed
+- `src/core/http/field-errors.ts` (new) — `parseDbFieldErrors` / `dbErrorToFieldHttpError`: a CA400 DETAIL `{fieldErrors, fieldErrorCodes}` becomes 400 `details { formErrors, fieldErrors, fieldErrorCodes }`, same camelCase keys; no `fieldErrorCodes` key when the DB sent none (schema `latam`). `zodFieldErrorCodes`: codes for zod errors (required, invalid_type, too_long, too_short, too_small, too_big, invalid_uuid, invalid_email, invalid_date, invalid_format, invalid_value, not_integer, unknown_field, invalid).
+- `src/core/http/validate.ts` — `parse` adds `details.fieldErrorCodes`.
+- `invoices.dal.ts` (`updateInvoiceFields`, `insertInvoices` create / bulk), `ccpp.dal.ts` (`saveCcpp`) use the helper; `invoices.gp-fields.ts` `parseFieldErrors` is now a wrapper.
+- `openapi.ts` — `Error.details` documented, new schema `FieldErrorCode`; `shared/api-contract.json` re-exported.
+- `test/unit/field-errors.test.ts` (new, 14 tests).
+### Why
+So the screens can translate the reason (EN / ES): the English `fieldErrors` text is unchanged, the code + params is added.
+
+## 2026-12-22 — CCPP save: too-long values answer 400 with fieldErrors (Feature: latam-final-switch)
+**Agent:** backend-agent (B2) · **Status:** Done (uncommitted) · **Handoffs:** H-OR-BE-012, H-DB-BE-017
+
+### What changed
+- `src/modules/gpp/ccpp/ccpp.dal.ts` — `saveCcpp` catches a CA400 with a JSON DETAIL and rethrows it as 400 `{ message, details: { formErrors: [], fieldErrors } }` with camelCase keys (same as the invoice details save). Before, the 400 had only the message.
+- `test/unit/ccpp.test.ts` — 2 tests for it. No contract change (the 400 body shape was already documented).
+### Why
+On the typed `latam_final` the CCPP save raises CA400 `{"fieldErrors": {"name": "Too long (max 80 characters)"}}` for over-long values; the screen needs the field key.
+
+## 2026-12-22 — CCPP product / status optional (Feature: latam-final-switch)
+**Agent:** backend-agent · **Status:** Done (live check waits for D2's H-DB-BE-016) · **Handoffs:** H-OR-BE-011, H-FE-BE-003
+
+### What changed
+- `src/modules/gpp/ccpp/ccpp.schemas.ts` — `product` / `status` are optional and nullable (trimmed, blank -> null, same max lengths).
+- `ccpp.models.ts`, `ccpp.dal.ts` — `product` / `status` typed `string | null` (input and result row).
+- `src/core/docs/openapi.ts` — `CcppInput` has no required fields; `product` / `status` nullable in `CcppInput` and `CcppDetail`.
+- `test/unit/ccpp.test.ts` (new); `shared/api-contract.json` re-exported.
+### Why
+On `latam_final` the two fields have no column, so they read back null and the screen's whole-row PUT was rejected with 400. The DB function decides: `latam` still requires them, `latam_final` does not.
+
+## 2026-12-22 — DB_SCHEMA setting + per-app lookups (Feature: latam-final-switch)
+**Agent:** backend-agent (B2) · **Status:** Done (uncommitted) · **Handoffs:** H-OR-BE-009, H-DB-BE-013
+
+### What changed
+- `src/core/config/env.ts` — new `DB_SCHEMA` (lower-case identifier, default `latam`).
+- `src/core/db/procedures.ts` — `SCHEMA = env.DB_SCHEMA` (was the constant `latam`); hosted behaviour unchanged when the variable is not set.
+- `.env.example` — `DB_SCHEMA` name (commented).
+- `src/modules/common/lookups/*` — `GET /api/lookups?app=gpp|sjo|rospbu` (`gp` accepted); `usp_lookup_get_all` gets `p_app` only when `app` is sent.
+- `src/core/docs/openapi.ts` — `app` query parameter + 400 on `/lookups`; `README.md` route row.
+- `test/unit/procedures.test.ts` follows `DB_SCHEMA`; new `test/unit/lookups.test.ts`.
+
+### Why
+Run LOCAL on schema `latam_final` (Salesforce-sheet layout, D2) without changing hosted. Vendors are now per app.
+
+### Cross-repo impact
+- Frontend: optional `app` on `GET /lookups` (H-BE-FE-007). Database: `usp_lookup_get_all(p_app text DEFAULT NULL)` must exist in the target schema if `app` is sent.
+
+### New env vars / dependencies / commands for the user
+- `DB_SCHEMA` (optional, default `latam`; local: `latam_final`).
+
 ## 2026-12-18 — API points at schema `latam`; legacy mode removed (Feature: latam-rename)
 **Agent:** backend-agent · **Status:** Done (code + tests; hosted restart pending) · **Handoffs:** H-PO-PB-021, H-PO-ALL-016
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseDbFieldErrors } from '../../../core/http/field-errors.js';
 
 // GP Invoice Details "Save": the invoice columns the field-access rules can make EDITABLE / REQUIRED
 // (H-DB-BE-007 / H-DB-BE-008), plus `cuit` (re-points the vendor). The body is a PATCH: only the keys sent are touched,
@@ -50,14 +51,5 @@ export const toGpFields = (body: Record<string, unknown>): Record<string, unknow
   return out;
 };
 
-/** `fieldErrors` from the function's DETAIL ({ "fieldErrors": { "amount": "..." } }) with camelCase keys; null when DETAIL is not that JSON */
-export const parseFieldErrors = (detail: unknown): Record<string, string> | null => {
-  if (typeof detail !== 'string') return null;
-  try {
-    const parsed = JSON.parse(detail) as { fieldErrors?: Record<string, unknown> };
-    if (!parsed || typeof parsed.fieldErrors !== 'object' || parsed.fieldErrors === null) return null;
-    return Object.fromEntries(Object.entries(parsed.fieldErrors).map(([k, v]) => [gpKey(k), String(v)]));
-  } catch {
-    return null;
-  }
-};
+/** `fieldErrors` from the function's DETAIL ({ "fieldErrors": { "amount": "..." } }) with camelCase keys; null when DETAIL is not that JSON (codes: see core/http/field-errors.ts) */
+export const parseFieldErrors = (detail: unknown): Record<string, string> | null => parseDbFieldErrors(detail, gpKey)?.fieldErrors ?? null;

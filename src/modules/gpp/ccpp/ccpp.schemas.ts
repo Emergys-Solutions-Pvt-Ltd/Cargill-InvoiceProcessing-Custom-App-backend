@@ -6,10 +6,15 @@ const nullableStr = (max: number) =>
   z.string().trim().max(max).nullable().optional().transform((v) => v || null);
 const nullableNum = z.coerce.number().nullable().optional().transform((v) => v ?? null);
 
-/** Legacy Salesforce "GP CCPP" fields - everything but product/status is optional. */
+/**
+ * Legacy Salesforce "GP CCPP" fields - every field is optional.
+ * product / status are optional and nullable (empty -> null): on schema latam they have no column,
+ * so they read back null and the screen sends the whole row. The DB function decides whether it
+ * requires them.
+ */
 export const ccppBody = z.object({
-  product: z.string().trim().min(1).max(100),
-  status: z.string().trim().min(1).max(50),
+  product: nullableStr(100),
+  status: nullableStr(50),
   legalDocIssuer: nullableStr(200),
   value: nullableNum,
   km: nullableNum,

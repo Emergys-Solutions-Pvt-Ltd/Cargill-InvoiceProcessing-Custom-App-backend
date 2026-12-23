@@ -1,4 +1,5 @@
 import { callFunction, callFunctionSingle } from '../../../core/db/procedures.js';
+import { dbErrorToFieldHttpError } from '../../../core/http/field-errors.js';
 import type { CcppInput, CcppRow } from './ccpp.models.js';
 
 // ---- Data access: gpp.usp_ccpp_list / usp_ccpp_save (result type gpp.udt_ccpp_result) ----
@@ -7,9 +8,9 @@ import type { CcppInput, CcppRow } from './ccpp.models.js';
 export interface CcppResult {
   id: string;
   invoice_id: string;
-  product: string;
+  product: string | null;
   legal_doc_issuer: string | null;
-  status: string;
+  status: string | null;
   value: number | null;
   km: number | null;
   tons: number | null;
@@ -148,10 +149,10 @@ export const listCcpps = async (code: string): Promise<CcppRow[]> => {
 
 /**
  * GP Invoice Detail "CCPP" tab: add (ccppId omitted/null) or update (ccppId given) one row.
- * Raises CA400 (missing product/status, unknown acting user), CA404 (invoice not found, or on
+ * Raises CA400 (unknown acting user; on schema latam also missing product/status), CA404 (invoice not found, or on
  * update, the CCPP row doesn't exist / belongs to another invoice).
  */
-export const saveCcpp = async (code: string, userId: string, input: CcppInput, ccppId: string | null = null): Promise<CcppRow> =>
+const saveCcppRaw = async (code: string, userId: string, input: CcppInput, ccppId: string | null): Promise<CcppRow> =>
   mapCcppResult(
     await callFunctionSingle<CcppResult>('usp_gpp_ccpp_save', {
       p_invoice_code: code,
@@ -218,3 +219,12 @@ export const saveCcpp = async (code: string, userId: string, input: CcppInput, c
       p_fiscal_zone: input.fiscalZone,
     }),
   );
+
+/** Add / update a CCPP row. A CA400 with a JSON DETAIL (e.g. a value longer than the Salesforce field) becomes 400 { message, details: { formErrors: [], fieldErrors, fieldErrorCodes? } }. */
+export const saveCcpp = async (code: string, userId: string, input: CcppInput, ccppId: string | null = null): Promise<CcppRow> => {
+  try {
+    return await saveCcppRaw(code, userId, input, ccppId);
+  } catch (err) {
+    throw dbErrorToFieldHttpError(err) ?? err;
+  }
+};

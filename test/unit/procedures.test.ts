@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { env } from '../../src/core/config/env.js';
 import { appRoutine, functionCall } from '../../src/core/db/procedures.js';
 
-describe('functionCall: whitelisted names -> SQL (schema latam)', () => {
-  it('qualifies every call with latam and passes named arguments', () => {
-    assert.deepEqual(functionCall('usp_x', { p_a: 1, p_b: 'z' }), { sql: 'SELECT * FROM latam.usp_x(p_a => $1, p_b => $2)', values: [1, 'z'] });
-    assert.equal(functionCall('usp_report_list', { p_page: 1 }).sql, 'SELECT * FROM latam.usp_report_list(p_page => $1)');
+// The schema is DB_SCHEMA (default latam); a local .env may override it, so the expectations follow it.
+const S = env.DB_SCHEMA;
+
+describe('functionCall: whitelisted names -> SQL (schema DB_SCHEMA)', () => {
+  it('qualifies every call with the schema and passes named arguments', () => {
+    assert.deepEqual(functionCall('usp_x', { p_a: 1, p_b: 'z' }), { sql: `SELECT * FROM ${S}.usp_x(p_a => $1, p_b => $2)`, values: [1, 'z'] });
+    assert.equal(functionCall('usp_report_list', { p_page: 1 }).sql, `SELECT * FROM ${S}.usp_report_list(p_page => $1)`);
   });
 
   it('appRoutine builds the per-app routine name from the app key', () => {
     assert.equal(appRoutine('gpp', 'invoice_list'), 'usp_gpp_invoice_list');
-    assert.equal(functionCall(appRoutine('rospbu', 'attachment_add'), {}).sql, 'SELECT * FROM latam.usp_rospbu_attachment_add()');
+    assert.equal(functionCall(appRoutine('rospbu', 'attachment_add'), {}).sql, `SELECT * FROM ${S}.usp_rospbu_attachment_add()`);
   });
 
   it('rejects schema-qualified names, other spellings and bad argument names', () => {
@@ -35,6 +39,6 @@ describe('every routine the code calls is a valid routine name', () => {
       for (const m of src.matchAll(/appRoutine\([^,]+,\s*'([a-z0-9_]+)'\)/g)) for (const app of ['gpp', 'sjo', 'rospbu']) used.add(`usp_${app}_${m[1]}`);
     }
     assert.ok(used.size > 40, `found ${used.size}`);
-    for (const n of used) assert.equal(functionCall(n, {}).sql, `SELECT * FROM latam.${n}()`);
+    for (const n of used) assert.equal(functionCall(n, {}).sql, `SELECT * FROM ${S}.${n}()`);
   });
 });

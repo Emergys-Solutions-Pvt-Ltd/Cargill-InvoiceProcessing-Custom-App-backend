@@ -18,6 +18,8 @@ const envSchema = z.object({
   /** Path to the server's CA certificate (PEM) for DB_SSL=verify-full, e.g. Supabase's root cert */
   DB_SSL_CA: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().positive().default(5),
+  /** Schema of the usp_* routines. `latam` everywhere (local and hosted); set only to point at another schema copy. */
+  DB_SCHEMA: z.string().regex(/^[a-z_][a-z0-9_]*$/, 'DB_SCHEMA must be a lower-case schema name').default('latam'),
 
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   /** Absolute lifetime of an app token; the idle timeout below usually ends a session first. */

@@ -1,9 +1,10 @@
+import { env } from '../config/env.js';
 import { pool } from './pool.js';
 
 /**
  * Thin wrapper around the usp_* PostgreSQL functions (see database/postgres/latam/functions).
  * name: the routine name, `usp_x` (common routines keep their name; the per-app ones carry the app: `usp_gpp_invoice_list`,
- * built with appRoutine). The only schema is `latam`: every call is `latam.<name>`.
+ * built with appRoutine). The schema is DB_SCHEMA (default `latam`): every call is `<schema>.<name>`.
  * Arguments are passed with named notation (p_name => $n) so their order does not matter.
  * Each row has the shape of a udt_*_result type, with snake_case column names.
  */
@@ -13,8 +14,8 @@ const ARG_NAME = /^p_[a-z0-9_]+$/;
 /** The per-app routine name: appRoutine('gpp', 'invoice_list') = 'usp_gpp_invoice_list' (appKey = the app key gpp | sjo | rospbu). */
 export const appRoutine = (appKey: string, routine: string) => `usp_${appKey}_${routine}`;
 
-/** The schema of every routine. */
-const SCHEMA = 'latam';
+/** The schema of every routine (validated by env.ts: a plain lower-case identifier). */
+const SCHEMA = env.DB_SCHEMA;
 
 /** Validated `SELECT * FROM <schema>.usp_x(p_a => $1, ...)` and its values (exported for the unit tests). */
 export const functionCall = (name: string, args: Record<string, unknown>) => {

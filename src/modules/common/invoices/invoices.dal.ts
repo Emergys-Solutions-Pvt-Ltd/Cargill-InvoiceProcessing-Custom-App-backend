@@ -14,7 +14,8 @@ import type {
   NewInvoice,
   SourceEmailRow,
 } from './invoices.models.js';
-import { parseFieldErrors } from './invoices.gp-fields.js';
+import { dbErrorToFieldHttpError } from '../../../core/http/field-errors.js';
+import { gpKey } from './invoices.gp-fields.js';
 
 // ---- Data access: <app>.usp_invoice_* - the same functions exist in each app schema (gpp, sjo,
 // rospbu), generated from database/postgres/tools/templates ----
@@ -248,16 +249,21 @@ const udtInvoiceInput = (rows: NewInvoice[]) =>
 /**
  * All-or-nothing insert; creates missing vendors (by CUIT) and stations; app-specific columns
  * (extraColumns) are validated and stored by the function (e.g. SJO fields).
- * Raises CA400 (bad input / duplicate ids in request) or CA409 (id exists, daily limit).
+ * Raises CA400 (bad input / duplicate ids in request; with a JSON DETAIL of field errors it becomes 400 with details.fieldErrors) or CA409 (id exists, daily limit).
  * Returns the created invoice codes in request order.
  */
 export const insertInvoices = async (appModule: AppModule, invoices: NewInvoice[], userId: string): Promise<string[]> => {
-  const rows = await callFunctionAs<{ code: string }>(userId, appRoutine(appModule.appSchema, 'invoice_create_batch'), {
-    p_module_id: appModule.moduleId,
-    p_created_by: userId,
-    p_invoices: udtInvoiceInput(invoices),
-  });
-  return rows.map((r) => r.code);
+  try {
+    const rows = await callFunctionAs<{ code: string }>(userId, appRoutine(appModule.appSchema, 'invoice_create_batch'), {
+      p_module_id: appModule.moduleId,
+      p_created_by: userId,
+      p_invoices: udtInvoiceInput(invoices),
+    });
+    return rows.map((r) => r.code);
+  } catch (err) {
+    // a CA400 with a JSON DETAIL of field errors keeps its fieldErrors / fieldErrorCodes (a plain CA400 is handled by the error handler)
+    throw dbErrorToFieldHttpError(err) ?? err;
+  }
 };
 
 // Status moves go through app.usp_invoice_transition (workflow module); the <app>.usp_invoice_update_status and
@@ -299,10 +305,7 @@ export const updateInvoiceFields = async (
     });
     return row?.rows_affected ?? 0;
   } catch (err) {
-    const e = err as { code?: string; message?: string; detail?: unknown };
-    const fieldErrors = e.code === 'CA400' ? parseFieldErrors(e.detail) : null;
-    if (fieldErrors) throw HttpError.badRequest(String(e.message), { formErrors: [], fieldErrors });
-    throw err;
+    throw dbErrorToFieldHttpError(err, gpKey) ?? err;
   }
 };
 

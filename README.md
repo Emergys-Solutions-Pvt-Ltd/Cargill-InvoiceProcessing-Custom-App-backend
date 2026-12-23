@@ -249,7 +249,7 @@ The full contract, with request and response schemas, is in Swagger at `/api/doc
 | PUT | `/users/:id` | Settings | `{ name?, role?, status?, assignedApps? }` |
 | PATCH | `/users/:id/status` | Activate / Suspend toggle | `{ status? }`; omitting it flips the current status |
 | DELETE | `/users/:id` | Settings > Users "Delete" | Keeps their invoices / team history; you cannot delete yourself |
-| GET | `/lookups` | Create / Bulk modals, status filter | vendors, stations, teams, `statuses: [{ code, name, color }]` |
+| GET | `/lookups?app=` | Create / Bulk modals, status filter | vendors (of `app` = gpp / sjo / rospbu; all apps if omitted), stations, teams, `statuses: [{ code, name, color }]` |
 | GET | `/master-data/entities` | Settings > Configuration tabs | Lists and their form rules |
 | GET | `/master-data/:entity` | Configuration grid (admin) | `search`, `parentId`, `includeInactive`, `page`, `limit` |
 | GET | `/master-data/:entity/options` | Dropdowns (any user) | Active items, optional `parentId` |

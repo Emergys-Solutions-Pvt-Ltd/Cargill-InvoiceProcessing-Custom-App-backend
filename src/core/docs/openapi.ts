@@ -769,7 +769,14 @@ export const openApiDocument = {
       },
     },
     '/lookups': {
-      get: { tags: ['Lookups'], summary: 'Vendors, stations, statuses and teams', responses: { 200: json(ref('Lookups')), ...errors(401) } },
+      get: {
+        tags: ['Lookups'], summary: 'Vendors, stations, statuses and teams',
+        parameters: [{
+          name: 'app', in: 'query', required: false, schema: { type: 'string', enum: ['gpp', 'sjo', 'rospbu'] },
+          description: 'Vendors of this app only (each app has its own vendor list; gpp has none). Omitted: all apps. `gp` is accepted for gpp.',
+        }],
+        responses: { 200: json(ref('Lookups')), ...errors(400, 401) },
+      },
     },
     '/master-data/entities': {
       get: {
@@ -889,7 +896,33 @@ export const openApiDocument = {
     schemas: {
       Error: {
         type: 'object', required: ['message'],
-        properties: { message: { type: 'string', example: 'Invoice id(s) already exist: INV-GP-1015' }, details: { type: 'object' } },
+        properties: {
+          message: { type: 'string', example: 'Invoice id(s) already exist: INV-GP-1015' },
+          details: {
+            type: 'object',
+            description:
+              'Only on 400 field errors: `formErrors` (errors not tied to a field), `fieldErrors` (English reason per field; the key is the camelCase request field; ' +
+              'a string, or an array of strings for request-shape errors) and `fieldErrorCodes` (a stable code + params per field with the SAME keys, so the screen can translate the reason; ' +
+              'screens fall back to the English `fieldErrors` text for an unknown code). `fieldErrorCodes` is absent when the database sent no codes (schema latam). ' +
+              'Request-shape errors (zod) use these codes: required, invalid_type {expected}, too_long {max}, too_short {min}, too_small {min, inclusive}, too_big {max, inclusive}, ' +
+              'invalid_uuid, invalid_email, invalid_date, invalid_format {format}, invalid_value {values}, not_integer, unknown_field (a key the endpoint does not accept; also listed only in `formErrors` text), invalid. ' +
+              'Database errors use the codes of shared/database mapping/FIELD-ERROR-CODES.md (e.g. too_long {max}, unknown_cuit, read_only, hidden, required).',
+            properties: {
+              formErrors: { type: 'array', items: { type: 'string' } },
+              fieldErrors: { type: 'object', additionalProperties: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] } },
+              fieldErrorCodes: { type: 'object', additionalProperties: ref('FieldErrorCode') },
+            },
+          },
+        },
+      },
+      FieldErrorCode: {
+        type: 'object', required: ['code'],
+        description: 'Why a field was refused, as a stable code the screen translates (EN / ES). `params` only when the text needs a value.',
+        properties: {
+          code: { type: 'string', example: 'too_long' },
+          params: { type: 'object', additionalProperties: true, example: { max: 5 } },
+        },
+        example: { code: 'too_long', params: { max: 5 } },
       },
       Health: {
         type: 'object',
@@ -1060,7 +1093,7 @@ export const openApiDocument = {
           'Linked Invoice Name are not included - the row is already scoped to its one invoice via the URL.',
         properties: {
           id: { type: 'string', format: 'uuid' }, invoiceId: { type: 'string', format: 'uuid' },
-          product: { type: 'string' }, legalDocIssuer: nullableString, status: { type: 'string' },
+          product: nullableString, legalDocIssuer: nullableString, status: nullableString,
           value: { type: 'number', nullable: true }, km: { type: 'number', nullable: true }, tons: { type: 'number', nullable: true },
           unitRate: { type: 'number', nullable: true }, kmFc: { type: 'number', nullable: true }, tonsFc: { type: 'number', nullable: true },
           thirdJurisdiction: nullableString, ab: nullableString, aux: nullableString, bp: nullableString,
@@ -1090,10 +1123,12 @@ export const openApiDocument = {
         },
       },
       CcppInput: {
-        type: 'object', required: ['product', 'status'],
-        description: 'Body for POST/PUT /apps/{appId}/invoices/{invoiceId}/ccpp[/{ccppId}]. Only product and status are required.',
+        type: 'object',
+        description:
+          'Body for POST/PUT /apps/{appId}/invoices/{invoiceId}/ccpp[/{ccppId}]. Every field is optional; product and status are optional and ' +
+          'nullable (empty becomes null). The database function decides: product and status have no column on schema latam, so they read back null.',
         properties: {
-          product: { type: 'string', maxLength: 100 }, status: { type: 'string', maxLength: 50 },
+          product: { type: 'string', maxLength: 100, nullable: true }, status: { type: 'string', maxLength: 50, nullable: true },
           legalDocIssuer: nullableString, value: { type: 'number', nullable: true }, km: { type: 'number', nullable: true },
           tons: { type: 'number', nullable: true }, unitRate: { type: 'number', nullable: true },
           kmFc: { type: 'number', nullable: true }, tonsFc: { type: 'number', nullable: true },

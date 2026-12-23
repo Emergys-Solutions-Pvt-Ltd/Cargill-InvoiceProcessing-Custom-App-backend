@@ -9,9 +9,9 @@
 export interface CcppRow {
   id: string;
   invoiceId: string;
-  product: string;
+  product: string | null;
   legalDocIssuer: string | null;
-  status: string;
+  status: string | null;
   value: number | null;
   km: number | null;
   tons: number | null;
@@ -75,8 +75,8 @@ export interface CcppRow {
 }
 
 export interface CcppInput {
-  product: string;
-  status: string;
+  product: string | null;
+  status: string | null;
   legalDocIssuer: string | null;
   value: number | null;
   km: number | null;
